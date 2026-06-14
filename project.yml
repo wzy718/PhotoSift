@@ -1,0 +1,36 @@
+name: PhotoSift
+
+options:
+  bundleIdPrefix: com.photosift
+  deploymentTarget:
+    macOS: "14.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+
+targets:
+  PhotoSift:
+    type: application
+    platform: macOS
+    sources:
+      - path: PhotoSift
+        excludes:
+          - Resources
+    resources:
+      - path: PhotoSift/Resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.photosift.mac
+        PRODUCT_NAME: PhotoSift
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: PhotoSift
+        INFOPLIST_KEY_NSHumanReadableCopyright: "Copyright © 2026 PhotoSift."
+        INFOPLIST_KEY_NSDesktopFolderUsageDescription: "用于导入你选择的照片文件夹。"
+        INFOPLIST_KEY_NSDocumentsFolderUsageDescription: "用于导入你选择的照片文件夹。"
+        INFOPLIST_KEY_NSDownloadsFolderUsageDescription: "用于导入你选择的照片文件夹。"
+        CODE_SIGN_ENTITLEMENTS: PhotoSift/PhotoSift.entitlements
+

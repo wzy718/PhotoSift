@@ -1,0 +1,412 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 54;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		59C90A3E9616CBF6446AB5DF /* TimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3530497082810CC0978CCB3 /* TimelineView.swift */; };
+		6D8C833475FF2BAA56BC8F92 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEC2C107F5D21F5AA1AE71E5 /* SettingsView.swift */; };
+		7CA3FCD5574ED84439EFD2D4 /* ArenaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A1F192391B3631D721F266 /* ArenaView.swift */; };
+		A4AD9C51462658E44DC4AD68 /* PhotoLibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5688F2D3377CC9FA3C0E5B94 /* PhotoLibraryStore.swift */; };
+		A533A2EB03CC234005A53D4B /* MomentGroupsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D0E34ADBC66AA82C920EBB1 /* MomentGroupsView.swift */; };
+		A76B454DDBFA9470341E7A98 /* SampleData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00A99B8E71D48CA00332FE42 /* SampleData.swift */; };
+		AAA8DD3003BE48B70DE2F0E7 /* AppShellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA64B877FB8B66BC5FDDF83 /* AppShellView.swift */; };
+		C529A72FC8B286DF0D76AA68 /* ReviewTrashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 012A56F769BDF27AA8782993 /* ReviewTrashView.swift */; };
+		D1F1241DDE6BB1D2B89C7854 /* ProjectDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51F5EAE779EA16983209D5AF /* ProjectDashboardView.swift */; };
+		D39B7279C04E5F6D1F672A61 /* PhotoModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54A39F0750519AD6573252B5 /* PhotoModels.swift */; };
+		D64448E12463288D1C7C965B /* AppTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 417A9ABE9AB64928D826E1C2 /* AppTab.swift */; };
+		D6C6CF138D7CDB41113C0FD2 /* PhotoSiftApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C86C9D0958E02CCA95E9297 /* PhotoSiftApp.swift */; };
+		DF465E4D62548546D1B36BFD /* LibraryComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21E2FE43CE811F41BDB744BF /* LibraryComponents.swift */; };
+		E475588C28FD6BC9127E97B1 /* FileScanService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9DC4707C72BB0F882E2A2C9 /* FileScanService.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		00A99B8E71D48CA00332FE42 /* SampleData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleData.swift; sourceTree = "<group>"; };
+		012A56F769BDF27AA8782993 /* ReviewTrashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewTrashView.swift; sourceTree = "<group>"; };
+		0BA64B877FB8B66BC5FDDF83 /* AppShellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShellView.swift; sourceTree = "<group>"; };
+		1D0E34ADBC66AA82C920EBB1 /* MomentGroupsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MomentGroupsView.swift; sourceTree = "<group>"; };
+		21E2FE43CE811F41BDB744BF /* LibraryComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryComponents.swift; sourceTree = "<group>"; };
+		2C86C9D0958E02CCA95E9297 /* PhotoSiftApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoSiftApp.swift; sourceTree = "<group>"; };
+		417A9ABE9AB64928D826E1C2 /* AppTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTab.swift; sourceTree = "<group>"; };
+		51F5EAE779EA16983209D5AF /* ProjectDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectDashboardView.swift; sourceTree = "<group>"; };
+		54A39F0750519AD6573252B5 /* PhotoModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoModels.swift; sourceTree = "<group>"; };
+		5688F2D3377CC9FA3C0E5B94 /* PhotoLibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoLibraryStore.swift; sourceTree = "<group>"; };
+		5F0D45D4C1D319C7FA6C33A1 /* PhotoSift.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PhotoSift.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		945D3963296FDE7F28EB62F1 /* PhotoSift.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PhotoSift.entitlements; sourceTree = "<group>"; };
+		A3A1F192391B3631D721F266 /* ArenaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArenaView.swift; sourceTree = "<group>"; };
+		C9DC4707C72BB0F882E2A2C9 /* FileScanService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileScanService.swift; sourceTree = "<group>"; };
+		E3530497082810CC0978CCB3 /* TimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelineView.swift; sourceTree = "<group>"; };
+		EEC2C107F5D21F5AA1AE71E5 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0FD5345D3595C0116BF8A772 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				0BA64B877FB8B66BC5FDDF83 /* AppShellView.swift */,
+				417A9ABE9AB64928D826E1C2 /* AppTab.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		191B60C901FC20A1F7A8B9AC /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				EEC2C107F5D21F5AA1AE71E5 /* SettingsView.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		50F95BDEF098146064F71A34 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				C61EFCAA3C000CE242270EEE /* Culling */,
+				96B172AB41BA468B857E5AFE /* Library */,
+				191B60C901FC20A1F7A8B9AC /* Settings */,
+				5234BB1C3B89254FFB51435C /* Trash */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		5234BB1C3B89254FFB51435C /* Trash */ = {
+			isa = PBXGroup;
+			children = (
+				012A56F769BDF27AA8782993 /* ReviewTrashView.swift */,
+			);
+			path = Trash;
+			sourceTree = "<group>";
+		};
+		5AF5E17F65871685A72AC46D /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				C9DC4707C72BB0F882E2A2C9 /* FileScanService.swift */,
+				5688F2D3377CC9FA3C0E5B94 /* PhotoLibraryStore.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		7C9C53D6E69112FFD18C7A4F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5F0D45D4C1D319C7FA6C33A1 /* PhotoSift.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		96B172AB41BA468B857E5AFE /* Library */ = {
+			isa = PBXGroup;
+			children = (
+				21E2FE43CE811F41BDB744BF /* LibraryComponents.swift */,
+				1D0E34ADBC66AA82C920EBB1 /* MomentGroupsView.swift */,
+				51F5EAE779EA16983209D5AF /* ProjectDashboardView.swift */,
+				E3530497082810CC0978CCB3 /* TimelineView.swift */,
+			);
+			path = Library;
+			sourceTree = "<group>";
+		};
+		C61EFCAA3C000CE242270EEE /* Culling */ = {
+			isa = PBXGroup;
+			children = (
+				A3A1F192391B3631D721F266 /* ArenaView.swift */,
+			);
+			path = Culling;
+			sourceTree = "<group>";
+		};
+		D7EFB1FB6CEADEE10D765645 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				54A39F0750519AD6573252B5 /* PhotoModels.swift */,
+				00A99B8E71D48CA00332FE42 /* SampleData.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		E73BBCB4C87FF9C3A79BD59F = {
+			isa = PBXGroup;
+			children = (
+				FB3D7A530EA0048928A77BB0 /* PhotoSift */,
+				7C9C53D6E69112FFD18C7A4F /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		FB3D7A530EA0048928A77BB0 /* PhotoSift */ = {
+			isa = PBXGroup;
+			children = (
+				945D3963296FDE7F28EB62F1 /* PhotoSift.entitlements */,
+				2C86C9D0958E02CCA95E9297 /* PhotoSiftApp.swift */,
+				0FD5345D3595C0116BF8A772 /* App */,
+				50F95BDEF098146064F71A34 /* Features */,
+				D7EFB1FB6CEADEE10D765645 /* Models */,
+				5AF5E17F65871685A72AC46D /* Services */,
+			);
+			path = PhotoSift;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		57BD3AAF40BBC9F27401D8C4 /* PhotoSift */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 296137EBC3B2EE8BE5287B89 /* Build configuration list for PBXNativeTarget "PhotoSift" */;
+			buildPhases = (
+				AAA8503650D57E0A12F0EF4C /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PhotoSift;
+			productName = PhotoSift;
+			productReference = 5F0D45D4C1D319C7FA6C33A1 /* PhotoSift.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		8864CC1F185B005C92F9EA54 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 7D08008239946223766D6DCC /* Build configuration list for PBXProject "PhotoSift" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = E73BBCB4C87FF9C3A79BD59F;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				57BD3AAF40BBC9F27401D8C4 /* PhotoSift */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		AAA8503650D57E0A12F0EF4C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AAA8DD3003BE48B70DE2F0E7 /* AppShellView.swift in Sources */,
+				D64448E12463288D1C7C965B /* AppTab.swift in Sources */,
+				7CA3FCD5574ED84439EFD2D4 /* ArenaView.swift in Sources */,
+				E475588C28FD6BC9127E97B1 /* FileScanService.swift in Sources */,
+				DF465E4D62548546D1B36BFD /* LibraryComponents.swift in Sources */,
+				A533A2EB03CC234005A53D4B /* MomentGroupsView.swift in Sources */,
+				A4AD9C51462658E44DC4AD68 /* PhotoLibraryStore.swift in Sources */,
+				D39B7279C04E5F6D1F672A61 /* PhotoModels.swift in Sources */,
+				D6C6CF138D7CDB41113C0FD2 /* PhotoSiftApp.swift in Sources */,
+				D1F1241DDE6BB1D2B89C7854 /* ProjectDashboardView.swift in Sources */,
+				C529A72FC8B286DF0D76AA68 /* ReviewTrashView.swift in Sources */,
+				A76B454DDBFA9470341E7A98 /* SampleData.swift in Sources */,
+				6D8C833475FF2BAA56BC8F92 /* SettingsView.swift in Sources */,
+				59C90A3E9616CBF6446AB5DF /* TimelineView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		13A266940E09CE9230060D01 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = PhotoSift/PhotoSift.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = PhotoSift;
+				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "用于导入你选择的照片文件夹。";
+				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "用于导入你选择的照片文件夹。";
+				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "用于导入你选择的照片文件夹。";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 PhotoSift.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.photosift.mac;
+				PRODUCT_NAME = PhotoSift;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		198E71ABBD3CB24B82C2AD28 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = PhotoSift/PhotoSift.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = PhotoSift;
+				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "用于导入你选择的照片文件夹。";
+				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "用于导入你选择的照片文件夹。";
+				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "用于导入你选择的照片文件夹。";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 PhotoSift.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.photosift.mac;
+				PRODUCT_NAME = PhotoSift;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		37F866FDDD519011E7BE84C8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		51AFC5C74E41E9A4C85DF51D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		296137EBC3B2EE8BE5287B89 /* Build configuration list for PBXNativeTarget "PhotoSift" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				198E71ABBD3CB24B82C2AD28 /* Debug */,
+				13A266940E09CE9230060D01 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7D08008239946223766D6DCC /* Build configuration list for PBXProject "PhotoSift" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				51AFC5C74E41E9A4C85DF51D /* Debug */,
+				37F866FDDD519011E7BE84C8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 8864CC1F185B005C92F9EA54 /* Project object */;
+}
