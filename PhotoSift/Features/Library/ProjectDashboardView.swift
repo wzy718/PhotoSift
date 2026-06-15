@@ -133,6 +133,12 @@ struct ProjectDashboardView: View {
                         .foregroundStyle(.secondary)
                 }
 
+                if library.stats.issueBundleCount > 0 {
+                    Text("当前已有 \(library.stats.issueBundleCount) 组照片带提示，共 \(library.stats.issueCount) 条。")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+
                 if let scanFailureMessage = library.lastScanFailureMessage,
                    case .failed = library.scanState {
                     Label("上次扫描中途停下了：\(scanFailureMessage)", systemImage: "exclamationmark.triangle.fill")
@@ -432,6 +438,7 @@ struct ProjectDashboardView: View {
             StatTile(title: "照片单元", value: "\(stats.totalBundles)", systemImage: "photo.stack")
             StatTile(title: "含 RAW", value: "\(stats.rawBundles)", systemImage: "r.square")
             StatTile(title: "相似组", value: "\(stats.groupedMoments)", systemImage: "rectangle.stack")
+            StatTile(title: "带提示", value: "\(stats.issueBundleCount)", systemImage: "exclamationmark.triangle")
             StatTile(title: "删除篮", value: "\(stats.rejectedBundles)", systemImage: "trash")
             StatTile(title: "已收藏", value: "\(stats.favoriteBundles)", systemImage: "heart")
             StatTile(title: "已处理", value: "\(stats.processedBundles)", systemImage: "checkmark.circle")

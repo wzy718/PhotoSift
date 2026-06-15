@@ -178,6 +178,8 @@ struct SettingsView: View {
                     LabeledContent("已扫文件", value: "\(library.visitedFileCount)")
                     LabeledContent("识别文件", value: "\(library.importedFileCount)")
                     LabeledContent("含 RAW", value: "\(library.stats.rawBundles)")
+                    LabeledContent("带提示照片", value: "\(library.stats.issueBundleCount)")
+                    LabeledContent("提示总数", value: "\(library.stats.issueCount)")
                     LabeledContent("删除篮", value: "\(library.stats.rejectedBundles)")
                     LabeledContent("已收藏", value: "\(library.stats.favoriteBundles)")
                     LabeledContent("已处理", value: "\(library.stats.processedBundles)")

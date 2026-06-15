@@ -371,6 +371,8 @@ final class PhotoLibraryStore {
 
     var stats: LibraryStats {
         let groupedMoments = Dictionary(grouping: bundles, by: \.groupKey).filter { $0.value.count > 1 }.count
+        let issueBundleCount = bundles.filter { !visibleIssues(for: $0).isEmpty }.count
+        let issueCount = bundles.reduce(0) { $0 + visibleIssues(for: $1).count }
 
         return LibraryStats(
             totalBundles: bundles.count,
@@ -380,7 +382,8 @@ final class PhotoLibraryStore {
             favoriteBundles: bundles.filter(\.isFavorite).count,
             processedBundles: bundles.filter(\.isProcessed).count,
             colorTaggedBundles: bundles.filter { $0.colorLabel != nil }.count,
-            issueCount: bundles.reduce(0) { $0 + visibleIssues(for: $1).count },
+            issueBundleCount: issueBundleCount,
+            issueCount: issueCount,
             groupedMoments: groupedMoments
         )
     }

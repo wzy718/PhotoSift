@@ -26,6 +26,8 @@ struct AppShellView: View {
                     skippedSummaryText: library.skippedFileSummaryText,
                     visitedCount: library.visitedFileCount,
                     importedCount: library.importedFileCount,
+                    issueBundleCount: library.stats.issueBundleCount,
+                    issueCount: library.stats.issueCount,
                     selectedTitle: library.selectedBundle?.title,
                     currentFolderName: library.currentScanningFolderName,
                     hasPausedScan: library.hasPausedScan
@@ -263,6 +265,8 @@ private struct ScanStatusFooter: View {
     let skippedSummaryText: String?
     let visitedCount: Int
     let importedCount: Int
+    let issueBundleCount: Int
+    let issueCount: Int
     let selectedTitle: String?
     let currentFolderName: String?
     let hasPausedScan: Bool
@@ -283,6 +287,12 @@ private struct ScanStatusFooter: View {
 
             if visitedCount > 0 || importedCount > 0 {
                 Text("已扫 \(visitedCount) 个文件 · 识别 \(importedCount) 个可用文件")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            if issueBundleCount > 0 {
+                Text("\(issueBundleCount) 组照片带提示 · 共 \(issueCount) 条")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }

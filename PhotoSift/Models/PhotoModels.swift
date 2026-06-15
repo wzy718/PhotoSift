@@ -909,6 +909,7 @@ struct LibraryStats: Equatable {
     var favoriteBundles: Int
     var processedBundles: Int
     var colorTaggedBundles: Int
+    var issueBundleCount: Int
     var issueCount: Int
     var groupedMoments: Int
 }
