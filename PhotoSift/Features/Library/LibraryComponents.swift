@@ -1,6 +1,7 @@
 import AppKit
 import ImageIO
 import SwiftUI
+import Vision
 
 struct EmptyLibraryView: View {
     let title: String
@@ -36,10 +37,21 @@ struct EmptyLibraryView: View {
 }
 
 struct PhotoBundleCard: View {
+    @Environment(PhotoLibraryStore.self) private var library
     let bundle: PhotoBundle
+    var isSelected: Bool = false
+    var onSelect: (() -> Void)?
     var onKeep: () -> Void
     var onReject: () -> Void
     var onRate: (Int) -> Void
+
+    private var displayedIssues: [CullingIssue] {
+        library.visibleIssues(for: bundle)
+    }
+
+    private var compareSelectionIndex: Int? {
+        library.compareSelectionIndex(for: bundle.id)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -59,6 +71,12 @@ struct PhotoBundleCard: View {
                     }
                     .padding(8)
                 }
+                .overlay(alignment: .topTrailing) {
+                    if let compareSelectionIndex {
+                        CompareSelectionBadge(index: compareSelectionIndex)
+                            .padding(8)
+                    }
+                }
 
             VStack(alignment: .leading, spacing: 5) {
                 Text(bundle.title)
@@ -69,11 +87,27 @@ struct PhotoBundleCard: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+
+                if bundle.cameraModel != nil || bundle.hasLocation {
+                    VStack(alignment: .leading, spacing: 3) {
+                        if bundle.cameraModel != nil {
+                            CaptureDeviceLabel(title: bundle.deviceTitle)
+                        }
+
+                        if bundle.hasLocation {
+                            LocationHintLabel(title: bundle.locationTitle)
+                        }
+                    }
+                }
+
+                if bundle.colorLabel != nil || bundle.isProcessed {
+                    BundleMetaStatusRow(bundle: bundle)
+                }
             }
 
-            if !bundle.issues.isEmpty {
+            if !displayedIssues.isEmpty {
                 HStack(spacing: 6) {
-                    ForEach(bundle.issues.prefix(2)) { issue in
+                    ForEach(displayedIssues.prefix(2)) { issue in
                         IssueBadge(issue: issue)
                     }
                 }
@@ -84,14 +118,21 @@ struct PhotoBundleCard: View {
                     Label("保留", systemImage: "checkmark")
                 }
                 .labelStyle(.iconOnly)
-                .help("保留")
+                .help("保留（\(library.shortcutKeyLabel(for: .keep))）")
 
                 Button(action: onReject) {
                     Label("拒绝", systemImage: "xmark")
                 }
                 .labelStyle(.iconOnly)
                 .disabled(bundle.isLocked)
-                .help(bundle.isLocked ? "已锁定，不能拒绝" : "拒绝")
+                .help(bundle.isLocked ? "已锁定，不能拒绝" : "拒绝（\(library.shortcutKeyLabel(for: .reject))）")
+
+                Button(compareSelectionIndex == nil ? "对比" : "已选") {
+                    library.toggleCompareSelection(for: bundle.id)
+                }
+                .help(compareSelectionIndex == nil
+                    ? "加入对比（\(library.shortcutKeyLabel(for: .compare))）"
+                    : "移出对比（\(library.shortcutKeyLabel(for: .compare))）")
 
                 Spacer()
 
@@ -102,16 +143,29 @@ struct PhotoBundleCard: View {
         }
         .padding(10)
         .background(.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .onTapGesture {
+            onSelect?()
+        }
         .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(.separator.opacity(0.55), lineWidth: 1)
+            if isSelected {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(Color.accentColor, lineWidth: 2)
+            } else {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(.separator.opacity(0.55), lineWidth: 1)
+            }
         }
     }
 }
 
 struct PhotoThumbnailView: View {
+    @Environment(PhotoLibraryStore.self) private var library
     let url: URL?
+    var maxPixelSize: Int = 520
+    var contentMode: ContentMode = .fill
     @State private var image: NSImage?
+    @State private var loadTask: Task<Void, Never>?
 
     var body: some View {
         ZStack {
@@ -119,9 +173,7 @@ struct PhotoThumbnailView: View {
                 .fill(Color(nsColor: .controlBackgroundColor))
 
             if let image {
-                Image(nsImage: image)
-                    .resizable()
-                    .scaledToFill()
+                imageView(image)
             } else {
                 VStack(spacing: 10) {
                     Image(systemName: "photo")
@@ -133,21 +185,178 @@ struct PhotoThumbnailView: View {
             }
         }
         .clipped()
-        .onAppear(perform: loadImage)
+        .onAppear(perform: startLoading)
+        .onDisappear {
+            loadTask?.cancel()
+        }
         .onChange(of: url) {
-            loadImage()
+            startLoading()
+        }
+        .onChange(of: maxPixelSize) {
+            startLoading()
+        }
+        .onChange(of: library.thumbnailCacheLocation) {
+            startLoading()
         }
     }
 
-    private func loadImage() {
-        image = ThumbnailRenderer.image(for: url, maxPixelSize: 520)
+    private func startLoading() {
+        loadTask?.cancel()
+
+        guard let url else {
+            image = nil
+            return
+        }
+
+        let maxPixelSize = maxPixelSize
+        let cacheLocation = library.thumbnailCacheLocation
+
+        loadTask = Task {
+            let loadedImage = await ThumbnailRenderer.image(
+                for: url,
+                maxPixelSize: maxPixelSize,
+                cacheLocation: cacheLocation
+            )
+
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                image = loadedImage
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func imageView(_ image: NSImage) -> some View {
+        if contentMode == .fit {
+            Image(nsImage: image)
+                .resizable()
+                .scaledToFit()
+        } else {
+            Image(nsImage: image)
+                .resizable()
+                .scaledToFill()
+        }
+    }
+}
+
+struct FaceStripView: View {
+    let url: URL?
+    var maxFaces: Int = 6
+    @State private var items: [FaceStripItem] = []
+    @State private var hasLoaded = false
+    @State private var loadTask: Task<Void, Never>?
+    @State private var selectedFace: FaceStripItem?
+
+    var body: some View {
+        Group {
+            if hasLoaded, !items.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("人脸小窗", systemImage: "person.crop.rectangle.stack")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(items) { item in
+                                Button {
+                                    selectedFace = item
+                                } label: {
+                                    Image(nsImage: item.image)
+                                        .resizable()
+                                        .scaledToFill()
+                                        .frame(width: 58, height: 58)
+                                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                        .overlay(alignment: .bottomTrailing) {
+                                            Text("\(item.index)")
+                                                .font(.caption2.weight(.semibold))
+                                                .padding(.horizontal, 5)
+                                                .padding(.vertical, 3)
+                                                .foregroundStyle(.white)
+                                                .background(.black.opacity(0.65), in: Capsule())
+                                                .padding(4)
+                                        }
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+
+                    Text("点任意人脸可放大看。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .help("方便快速看合照里每个人的表情和清晰度。点一下还能放大检查。")
+            }
+        }
+        .onAppear(perform: startLoading)
+        .onDisappear {
+            loadTask?.cancel()
+        }
+        .onChange(of: url) {
+            startLoading()
+        }
+        .onChange(of: maxFaces) {
+            startLoading()
+        }
+        .sheet(item: $selectedFace) { item in
+            FaceZoomSheet(item: item)
+        }
+    }
+
+    private func startLoading() {
+        loadTask?.cancel()
+        items = []
+        hasLoaded = false
+        selectedFace = nil
+
+        guard let url else { return }
+        let maxFaces = maxFaces
+
+        loadTask = Task {
+            let detected = await FaceStripRenderer.images(for: url, maxFaces: maxFaces)
+            guard !Task.isCancelled else { return }
+
+            await MainActor.run {
+                items = detected.enumerated().map { index, image in
+                    FaceStripItem(index: index + 1, image: image)
+                }
+                hasLoaded = true
+            }
+        }
     }
 }
 
 private enum ThumbnailRenderer {
-    static func image(for url: URL?, maxPixelSize: Int) -> NSImage? {
-        guard let url else { return nil }
+    private static let memoryCache = NSCache<NSString, NSImage>()
 
+    static func image(
+        for url: URL,
+        maxPixelSize: Int,
+        cacheLocation: ThumbnailCacheLocation
+    ) async -> NSImage? {
+        let cacheKey = "\(url.path)|\(maxPixelSize)|\(cacheLocation.rawValue)" as NSString
+
+        if let cached = memoryCache.object(forKey: cacheKey) {
+            return cached
+        }
+
+        return await Task.detached(priority: .utility) {
+            if let diskImage = loadFromDisk(url: url, maxPixelSize: maxPixelSize, cacheLocation: cacheLocation) {
+                memoryCache.setObject(diskImage, forKey: cacheKey)
+                return diskImage
+            }
+
+            guard let rendered = renderThumbnail(for: url, maxPixelSize: maxPixelSize) else {
+                return nil
+            }
+
+            memoryCache.setObject(rendered, forKey: cacheKey)
+            saveToDisk(rendered, url: url, maxPixelSize: maxPixelSize, cacheLocation: cacheLocation)
+            return rendered
+        }.value
+    }
+
+    private static func renderThumbnail(for url: URL, maxPixelSize: Int) -> NSImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
@@ -162,6 +371,204 @@ private enum ThumbnailRenderer {
         }
 
         return NSImage(cgImage: thumbnail, size: .zero)
+    }
+
+    private static func loadFromDisk(
+        url: URL,
+        maxPixelSize: Int,
+        cacheLocation: ThumbnailCacheLocation
+    ) -> NSImage? {
+        guard
+            let cachedURL = try? ThumbnailCacheStorage.cachedFileURL(
+                for: url,
+                maxPixelSize: maxPixelSize,
+                location: cacheLocation
+            ),
+            FileManager.default.fileExists(atPath: cachedURL.path),
+            let image = NSImage(contentsOf: cachedURL)
+        else {
+            return nil
+        }
+
+        return image
+    }
+
+    private static func saveToDisk(
+        _ image: NSImage,
+        url: URL,
+        maxPixelSize: Int,
+        cacheLocation: ThumbnailCacheLocation
+    ) {
+        guard
+            let cachedURL = try? ThumbnailCacheStorage.cachedFileURL(
+                for: url,
+                maxPixelSize: maxPixelSize,
+                location: cacheLocation
+            ),
+            let tiffData = image.tiffRepresentation,
+            let bitmap = NSBitmapImageRep(data: tiffData),
+            let pngData = bitmap.representation(using: .png, properties: [:])
+        else {
+            return
+        }
+
+        try? pngData.write(to: cachedURL, options: .atomic)
+    }
+}
+
+private final class FaceStripCacheEntry: NSObject {
+    let images: [NSImage]
+
+    init(images: [NSImage]) {
+        self.images = images
+    }
+}
+
+private struct FaceStripItem: Identifiable {
+    let id = UUID()
+    let index: Int
+    let image: NSImage
+}
+
+private struct FaceZoomSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let item: FaceStripItem
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("人脸 \(item.index)")
+                        .font(.title3.weight(.semibold))
+                    Text("放大检查表情和清晰度。")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                Button("关闭") {
+                    dismiss()
+                }
+                .keyboardShortcut(.escape, modifiers: [])
+            }
+            .padding(20)
+
+            Divider()
+
+            ZStack {
+                Rectangle()
+                    .fill(Color.black.opacity(0.94))
+
+                Image(nsImage: item.image)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(28)
+            }
+        }
+        .frame(minWidth: 420, minHeight: 420)
+    }
+}
+
+private enum FaceStripRenderer {
+    private static let memoryCache = NSCache<NSString, FaceStripCacheEntry>()
+    private static let maxPixelSize = 1800
+
+    static func images(for url: URL, maxFaces: Int) async -> [NSImage] {
+        let cacheKeyString = "\(url.path)|\(maxFaces)|face-strip"
+        let cacheKey = cacheKeyString as NSString
+
+        if let cached = memoryCache.object(forKey: cacheKey) {
+            return cached.images
+        }
+
+        return await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async {
+                let images = detectFaces(for: url, maxFaces: maxFaces)
+                memoryCache.setObject(FaceStripCacheEntry(images: images), forKey: cacheKeyString as NSString)
+                continuation.resume(returning: images)
+            }
+        }
+    }
+
+    private static func detectFaces(for url: URL, maxFaces: Int) -> [NSImage] {
+        guard let cgImage = renderSourceImage(for: url) else {
+            return []
+        }
+
+        let request = VNDetectFaceRectanglesRequest()
+        let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+
+        do {
+            try handler.perform([request])
+        } catch {
+            return []
+        }
+
+        guard let observations = request.results, !observations.isEmpty else {
+            return []
+        }
+
+        let imageRect = CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height)
+
+        return observations
+            .sorted(by: faceSort)
+            .prefix(maxFaces)
+            .compactMap { cropRect(for: $0, in: imageRect) }
+            .compactMap { cgImage.cropping(to: $0) }
+            .map { NSImage(cgImage: $0, size: .zero) }
+    }
+
+    private static func renderSourceImage(for url: URL) -> CGImage? {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+        ]
+
+        guard
+            let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+            let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        else {
+            return nil
+        }
+
+        return image
+    }
+
+    private static func cropRect(for observation: VNFaceObservation, in imageRect: CGRect) -> CGRect? {
+        let normalized = observation.boundingBox
+
+        var rect = CGRect(
+            x: normalized.minX * imageRect.width,
+            y: (1 - normalized.maxY) * imageRect.height,
+            width: normalized.width * imageRect.width,
+            height: normalized.height * imageRect.height
+        )
+
+        let horizontalPadding = rect.width * 0.18
+        let verticalPadding = rect.height * 0.28
+        rect = rect.insetBy(dx: -horizontalPadding, dy: -verticalPadding)
+        rect = rect.intersection(imageRect).integral
+
+        guard rect.width > 8, rect.height > 8 else {
+            return nil
+        }
+
+        return rect
+    }
+
+    private static func faceSort(lhs: VNFaceObservation, rhs: VNFaceObservation) -> Bool {
+        let left = lhs.boundingBox
+        let right = rhs.boundingBox
+        let sameRowThreshold = 0.12
+
+        if abs(left.midY - right.midY) > sameRowThreshold {
+            return left.midY > right.midY
+        }
+
+        return left.minX < right.minX
     }
 }
 
@@ -215,6 +622,164 @@ struct StarRatingView: View {
     }
 }
 
+struct BundleMetaStatusRow: View {
+    let bundle: PhotoBundle
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if bundle.isFavorite {
+                FavoriteBadge()
+            }
+
+            if let colorLabel = bundle.colorLabel {
+                ColorLabelBadge(colorLabel: colorLabel)
+            }
+
+            if bundle.isProcessed {
+                ProcessedBadge()
+            }
+        }
+    }
+}
+
+struct FavoriteBadge: View {
+    var body: some View {
+        Label("已收藏", systemImage: "heart.fill")
+            .font(.caption2.weight(.semibold))
+            .labelStyle(.titleAndIcon)
+            .foregroundStyle(.pink)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background(Color.pink.opacity(0.14), in: Capsule())
+    }
+}
+
+struct ColorLabelBadge: View {
+    let colorLabel: PhotoColorLabel
+
+    var body: some View {
+        Label(colorLabel.shortTitle, systemImage: "circle.fill")
+            .font(.caption2.weight(.semibold))
+            .labelStyle(.titleAndIcon)
+            .foregroundStyle(colorLabel.tint)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background(colorLabel.tint.opacity(0.14), in: Capsule())
+    }
+}
+
+struct ProcessedBadge: View {
+    var body: some View {
+        Label("已处理", systemImage: "checkmark.circle.fill")
+            .font(.caption2.weight(.semibold))
+            .labelStyle(.titleAndIcon)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background(Color.secondary.opacity(0.10), in: Capsule())
+    }
+}
+
+struct CaptureDeviceLabel: View {
+    let title: String
+
+    var body: some View {
+        Label(title, systemImage: "camera")
+            .font(.caption2.weight(.medium))
+            .labelStyle(.titleAndIcon)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+    }
+}
+
+struct LocationHintLabel: View {
+    let title: String
+
+    var body: some View {
+        Label(title, systemImage: "mappin.and.ellipse")
+            .font(.caption2.weight(.medium))
+            .labelStyle(.titleAndIcon)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+    }
+}
+
+struct CompareSelectionBadge: View {
+    let index: Int
+
+    var body: some View {
+        Text("对比 \(index)")
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .foregroundStyle(.white)
+            .background(Color.accentColor, in: Capsule())
+    }
+}
+
+struct FailureInspectionCard: View {
+    let snapshot: FailureInspectionSnapshot
+    var tint: Color = .orange
+    var maxVisibleItems: Int = 4
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(snapshot.title)
+                .font(.headline)
+                .foregroundStyle(tint)
+
+            Text(snapshot.summary)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+            ForEach(snapshot.notes, id: \.self) { note in
+                Text(note)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+
+            if snapshot.items.isEmpty {
+                Text("这次没有拿到具体文件列表，但上面的说明已经保留下来了。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(Array(snapshot.items.prefix(maxVisibleItems))) { item in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(item.title)
+                            .font(.callout.weight(.medium))
+
+                        Text(item.reason)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+
+                        Text(item.path)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .background(.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+
+                if snapshot.items.count > maxVisibleItems {
+                    Text("这里只先展示前 \(maxVisibleItems) 项，剩下的可以按同样方式继续处理。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(tint.opacity(0.18), lineWidth: 1)
+        }
+    }
+}
+
 struct SectionTitle: View {
     let title: String
     let subtitle: String?
@@ -246,6 +811,23 @@ extension PhotoDecision {
     }
 }
 
+extension PhotoColorLabel {
+    var tint: Color {
+        switch self {
+        case .red:
+            return .red
+        case .yellow:
+            return .yellow
+        case .green:
+            return .green
+        case .blue:
+            return .blue
+        case .purple:
+            return .purple
+        }
+    }
+}
+
 extension ScanState {
     var tint: Color {
         switch self {
@@ -253,6 +835,8 @@ extension ScanState {
             return .secondary
         case .scanning:
             return .blue
+        case .paused:
+            return .orange
         case .completed:
             return .green
         case .failed:
@@ -260,4 +844,3 @@ extension ScanState {
         }
     }
 }
-

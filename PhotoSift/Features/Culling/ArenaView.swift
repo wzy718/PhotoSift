@@ -3,20 +3,57 @@ import SwiftUI
 struct ArenaView: View {
     @Environment(PhotoLibraryStore.self) private var library
     @State private var groupIndex = 0
+    @State private var pairIndex = 0
 
-    private var groups: [[PhotoBundle]] {
+    private var automaticGroups: [[PhotoBundle]] {
         library.momentGroups.filter { $0.count > 1 }
     }
 
-    private var activeGroup: [PhotoBundle]? {
-        guard !groups.isEmpty else { return nil }
-        return groups[min(groupIndex, groups.count - 1)]
+    private var manualComparePair: [PhotoBundle] {
+        let bundles = library.compareSelectionBundles
+        return bundles.count == 2 ? bundles : []
+    }
+
+    private var usesManualComparePair: Bool {
+        manualComparePair.count == 2
+    }
+
+    private var activeAutomaticGroup: [PhotoBundle]? {
+        guard !automaticGroups.isEmpty else { return nil }
+        return automaticGroups[min(groupIndex, automaticGroups.count - 1)]
+    }
+
+    private var automaticPairCount: Int {
+        guard let activeAutomaticGroup else { return 0 }
+        return max(activeAutomaticGroup.count - 1, 1)
+    }
+
+    private var automaticPair: [PhotoBundle]? {
+        guard let activeAutomaticGroup, activeAutomaticGroup.count >= 2 else { return nil }
+        let clampedPairIndex = min(pairIndex, max(activeAutomaticGroup.count - 2, 0))
+        return Array(activeAutomaticGroup[clampedPairIndex...clampedPairIndex + 1])
+    }
+
+    private var activePair: [PhotoBundle]? {
+        if usesManualComparePair {
+            return manualComparePair
+        }
+
+        return automaticPair
+    }
+
+    private var arenaSyncToken: String {
+        if usesManualComparePair {
+            return "manual|\(manualComparePair.map(\.id.uuidString).joined(separator: "|"))"
+        }
+
+        return "auto|\(groupIndex)|\(pairIndex)|\(automaticGroups.count)"
     }
 
     var body: some View {
         Group {
-            if let group = activeGroup, group.count >= 2 {
-                arena(for: group)
+            if let pair = activePair, pair.count >= 2 {
+                arena(for: pair)
             } else {
                 EmptyLibraryView(
                     title: "还没有可对比的照片",
@@ -27,35 +64,96 @@ struct ArenaView: View {
             }
         }
         .navigationTitle("擂台")
+        .task(id: library.arenaNavigationRequestID) {
+            syncArenaTarget()
+        }
+        .onChange(of: groupIndex) {
+            pairIndex = 0
+        }
+    }
+
+    private func syncArenaTarget() {
+        guard
+            let targetGroupKey = library.arenaTargetGroupKey,
+            let targetGroupIndex = automaticGroups.firstIndex(where: { $0.first?.groupKey == targetGroupKey })
+        else {
+            return
+        }
+
+        groupIndex = targetGroupIndex
+
+        guard
+            let preferredBundleID = library.arenaPreferredBundleID,
+            let bundleIndex = automaticGroups[targetGroupIndex].firstIndex(where: { $0.id == preferredBundleID })
+        else {
+            pairIndex = 0
+            return
+        }
+
+        pairIndex = min(bundleIndex, max(automaticGroups[targetGroupIndex].count - 2, 0))
     }
 
     private func arena(for group: [PhotoBundle]) -> some View {
         let left = group[0]
         let right = group[1]
+        let contextGroup = usesManualComparePair ? group : (activeAutomaticGroup ?? group)
+        let contextSummary = groupContextSummary(for: contextGroup)
+        let recommendationSummary = usesManualComparePair ? nil : library.recommendedBestSummary(in: contextGroup)
 
         return VStack(spacing: 18) {
             HStack {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("快速比较")
+                    Text(usesManualComparePair ? "手动对比" : "快速比较")
                         .font(.title2.weight(.semibold))
-                    Text("从同一瞬间里先选出更值得保留的一张。")
+                    Text(usesManualComparePair ? "这两张是你手动加入对比的，适合跨组复核或细看取舍。" : "从同一瞬间里先选出更值得保留的一张。")
                         .foregroundStyle(.secondary)
+                    Text(contextSummary)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+
+                    if let recommendationSummary {
+                        Label(recommendationSummary, systemImage: "sparkles")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 Spacer()
 
-                Stepper("第 \(min(groupIndex + 1, groups.count)) / \(groups.count) 组", value: $groupIndex, in: 0...max(groups.count - 1, 0))
-                    .frame(width: 190)
+                if usesManualComparePair {
+                    VStack(alignment: .trailing, spacing: 8) {
+                        Text("手动对比 2/2")
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(.secondary)
+
+                        Button("清空手动对比") {
+                            library.clearCompareSelection()
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                } else {
+                    VStack(alignment: .trailing, spacing: 8) {
+                        Stepper(
+                            "第 \(min(groupIndex + 1, automaticGroups.count)) / \(automaticGroups.count) 组",
+                            value: $groupIndex,
+                            in: 0...max(automaticGroups.count - 1, 0)
+                        )
+                        .frame(width: 190)
+
+                        Text("这组当前在看第 \(min(pairIndex + 1, automaticPairCount)) / \(automaticPairCount) 对")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
 
             HStack(spacing: 18) {
                 ArenaCandidateView(
                     title: "A",
                     bundle: left,
-                    keepAction: {
-                        library.updateDecision(for: left.id, decision: .keep)
-                        library.updateDecision(for: right.id, decision: .reject)
-                    },
+                    isSelected: library.selectedBundleID == left.id,
+                    onSelect: { library.selectBundle(left.id) },
+                    keepAction: { chooseWinner(winnerID: left.id, loserID: right.id) },
                     rejectAction: {
                         library.updateDecision(for: left.id, decision: .reject)
                     }
@@ -64,10 +162,9 @@ struct ArenaView: View {
                 ArenaCandidateView(
                     title: "B",
                     bundle: right,
-                    keepAction: {
-                        library.updateDecision(for: right.id, decision: .keep)
-                        library.updateDecision(for: left.id, decision: .reject)
-                    },
+                    isSelected: library.selectedBundleID == right.id,
+                    onSelect: { library.selectBundle(right.id) },
+                    keepAction: { chooseWinner(winnerID: right.id, loserID: left.id) },
                     rejectAction: {
                         library.updateDecision(for: right.id, decision: .reject)
                     }
@@ -76,41 +173,176 @@ struct ArenaView: View {
 
             HStack {
                 Button {
-                    library.updateDecision(for: left.id, decision: .keep)
-                    library.updateDecision(for: right.id, decision: .reject)
+                    chooseWinner(winnerID: left.id, loserID: right.id)
                 } label: {
                     Label("选 A", systemImage: "a.square")
                 }
-                .keyboardShortcut("a", modifiers: [])
+                .keyboardShortcut(library.shortcutKeyEquivalent(for: .arenaPickLeft), modifiers: [])
 
                 Button {
-                    library.updateDecision(for: right.id, decision: .keep)
-                    library.updateDecision(for: left.id, decision: .reject)
+                    chooseWinner(winnerID: right.id, loserID: left.id)
                 } label: {
                     Label("选 B", systemImage: "b.square")
                 }
-                .keyboardShortcut("d", modifiers: [])
+                .keyboardShortcut(library.shortcutKeyEquivalent(for: .arenaPickRight), modifiers: [])
 
                 Spacer()
 
-                Button {
-                    groupIndex = min(groupIndex + 1, max(groups.count - 1, 0))
-                } label: {
-                    Label("下一组", systemImage: "arrow.right")
+                if !usesManualComparePair {
+                    Button {
+                        pairIndex = max(pairIndex - 1, 0)
+                    } label: {
+                        Label("上一对", systemImage: "arrow.left")
+                    }
+                    .disabled(pairIndex == 0)
+
+                    Button {
+                        pairIndex = min(pairIndex + 1, max(automaticPairCount - 1, 0))
+                    } label: {
+                        Label("下一对", systemImage: "arrow.right")
+                    }
+                    .disabled(pairIndex >= automaticPairCount - 1)
+
+                    Button {
+                        groupIndex = max(groupIndex - 1, 0)
+                    } label: {
+                        Label("上一组", systemImage: "chevron.left")
+                    }
+                    .disabled(groupIndex == 0)
+
+                    Button {
+                        groupIndex = min(groupIndex + 1, max(automaticGroups.count - 1, 0))
+                    } label: {
+                        Label("下一组", systemImage: "chevron.right")
+                    }
+                    .disabled(groupIndex >= automaticGroups.count - 1)
                 }
-                .disabled(groupIndex >= groups.count - 1)
             }
             .buttonStyle(.bordered)
         }
         .padding(28)
+        .task(id: arenaSyncToken) {
+            syncSelection(for: group)
+        }
+    }
+
+    private func groupContextSummary(for group: [PhotoBundle]) -> String {
+        let issueCount = visibleIssueCount(in: group)
+        let parts: [String?] = [
+            "\(group.count) 张候选",
+            timeRangeTitle(for: group),
+            deviceSummary(for: group),
+            locationSummary(for: group),
+            issueCount > 0 ? "\(issueCount) 条提示" : nil
+        ]
+
+        return parts
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
+    }
+
+    private func deviceSummary(for group: [PhotoBundle]) -> String {
+        let knownDevices = group.compactMap { bundle in
+            bundle.cameraModel?.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        .filter { !$0.isEmpty }
+
+        let distinctDevices = Array(NSOrderedSet(array: knownDevices)) as? [String] ?? []
+
+        guard let first = distinctDevices.first else {
+            return "设备未识别"
+        }
+
+        if distinctDevices.count == 1 {
+            return first
+        }
+
+        return "\(first) 等 \(distinctDevices.count) 台设备"
+    }
+
+    private func locationSummary(for group: [PhotoBundle]) -> String? {
+        let knownLocations = Array(NSOrderedSet(array: group.filter(\.hasLocation).map(\.locationTitle))) as? [String] ?? []
+
+        guard let first = knownLocations.first else {
+            return nil
+        }
+
+        if knownLocations.count == 1 {
+            return first
+        }
+
+        return "\(first) 等 \(knownLocations.count) 个位置"
+    }
+
+    private func timeRangeTitle(for group: [PhotoBundle]) -> String? {
+        let times = group.compactMap(\.capturedAt).sorted()
+        guard let first = times.first, let last = times.last else {
+            return nil
+        }
+
+        let firstTitle = Self.timeFormatter.string(from: first)
+        let lastTitle = Self.timeFormatter.string(from: last)
+
+        if firstTitle == lastTitle {
+            return firstTitle
+        }
+
+        return "\(firstTitle)-\(lastTitle)"
+    }
+
+    private func visibleIssueCount(in group: [PhotoBundle]) -> Int {
+        group.reduce(0) { $0 + library.visibleIssues(for: $1).count }
+    }
+
+    private func chooseWinner(winnerID: PhotoBundle.ID, loserID: PhotoBundle.ID) {
+        library.updateDecision(for: winnerID, decision: .keep)
+        library.updateDecision(for: loserID, decision: .reject)
+        library.selectBundle(winnerID)
+        advanceAfterDecision()
+    }
+
+    private func advanceAfterDecision() {
+        guard !usesManualComparePair else { return }
+
+        if pairIndex < automaticPairCount - 1 {
+            pairIndex += 1
+            return
+        }
+
+        if groupIndex < automaticGroups.count - 1 {
+            groupIndex += 1
+        }
+    }
+
+    private func syncSelection(for group: [PhotoBundle]) {
+        guard !group.isEmpty else { return }
+        let ids = Set(group.map(\.id))
+
+        if let selectedBundleID = library.selectedBundleID, ids.contains(selectedBundleID) {
+            return
+        }
+
+        library.selectBundle(group[0].id)
     }
 }
 
 private struct ArenaCandidateView: View {
+    @Environment(PhotoLibraryStore.self) private var library
     let title: String
     let bundle: PhotoBundle
+    let isSelected: Bool
+    let onSelect: () -> Void
     let keepAction: () -> Void
     let rejectAction: () -> Void
+
+    private var displayedIssues: [CullingIssue] {
+        library.visibleIssues(for: bundle)
+    }
+
+    private var compareSelectionIndex: Int? {
+        library.compareSelectionIndex(for: bundle.id)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -118,6 +350,23 @@ private struct ArenaCandidateView: View {
                 Text(title)
                     .font(.title.weight(.bold))
                 DecisionBadge(decision: bundle.decision)
+
+                if bundle.isFavorite {
+                    FavoriteBadge()
+                }
+
+                if let colorLabel = bundle.colorLabel {
+                    ColorLabelBadge(colorLabel: colorLabel)
+                }
+
+                if bundle.isProcessed {
+                    ProcessedBadge()
+                }
+
+                if let compareSelectionIndex {
+                    CompareSelectionBadge(index: compareSelectionIndex)
+                }
+
                 Spacer()
             }
 
@@ -125,15 +374,37 @@ private struct ArenaCandidateView: View {
                 .aspectRatio(1.35, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
+            FaceStripView(url: bundle.previewURL)
+
             VStack(alignment: .leading, spacing: 6) {
                 Text(bundle.title)
                     .font(.headline)
                 Text(bundle.fileSummary)
                     .foregroundStyle(.secondary)
+
+                if bundle.cameraModel != nil || bundle.hasLocation {
+                    VStack(alignment: .leading, spacing: 3) {
+                        if bundle.cameraModel != nil {
+                            CaptureDeviceLabel(title: bundle.deviceTitle)
+                        }
+
+                        if bundle.hasLocation {
+                            LocationHintLabel(title: bundle.locationTitle)
+                        }
+                    }
+                }
+
+                if bundle.isLocked {
+                    Label("已锁定", systemImage: "lock.fill")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .background(Color.secondary.opacity(0.10), in: Capsule())
+                }
             }
 
-            if !bundle.issues.isEmpty {
-                ForEach(bundle.issues) { issue in
+            if !displayedIssues.isEmpty {
+                ForEach(displayedIssues) { issue in
                     IssueBadge(issue: issue)
                 }
             }
@@ -154,9 +425,16 @@ private struct ArenaCandidateView: View {
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .onTapGesture(perform: onSelect)
         .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(.separator.opacity(0.55), lineWidth: 1)
+            if isSelected {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(Color.accentColor, lineWidth: 2)
+            } else {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(.separator.opacity(0.55), lineWidth: 1)
+            }
         }
     }
 }
@@ -166,3 +444,11 @@ private struct ArenaCandidateView: View {
         .environment(PhotoLibraryStore.preview)
 }
 
+private extension ArenaView {
+    static let timeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+}
