@@ -297,7 +297,7 @@ private struct MomentModeGuideBanner: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-            Text("想手动拆组、合组或忽略自动分组时，直接右键照片卡片就行。")
+            Text("想手动拆组、合组，或把某条提示标成误判时，直接右键照片卡片就行。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 

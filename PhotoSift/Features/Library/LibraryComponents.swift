@@ -58,6 +58,10 @@ struct PhotoBundleCard: View {
         library.relatedBundles(for: bundle.id)
     }
 
+    private var dismissedIssueKinds: [CullingIssue.Kind] {
+        library.dismissedIssueKinds(for: bundle)
+    }
+
     private var pendingMergeSource: PhotoBundle? {
         library.pendingGroupMergeSource
     }
@@ -211,6 +215,22 @@ struct PhotoBundleCard: View {
                 library.restoreRecognizedGrouping(for: bundle.id)
             }
             .disabled(!bundle.isManuallyGrouped)
+
+            if !displayedIssues.isEmpty || !dismissedIssueKinds.isEmpty {
+                Divider()
+            }
+
+            ForEach(displayedIssues) { issue in
+                Button("把“\(issue.summary)”标记为误判") {
+                    library.markIssueAsFalsePositive(for: bundle.id, kind: issue.kind)
+                }
+            }
+
+            ForEach(dismissedIssueKinds, id: \.self) { kind in
+                Button("恢复“\(kind.title)”提示") {
+                    library.restoreDismissedIssue(for: bundle.id, kind: kind)
+                }
+            }
         }
         .overlay {
             if isSelected {

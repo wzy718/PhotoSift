@@ -359,7 +359,7 @@ private struct ModeGuideBanner: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-            Text("如果发现自动分组不对，右键照片卡片就能直接拆组、合组或忽略这次分组。")
+            Text("如果发现自动分组不对，或者某条提示其实是误判，右键照片卡片就能直接处理。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 

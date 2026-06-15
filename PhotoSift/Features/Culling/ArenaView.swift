@@ -429,6 +429,10 @@ private struct ArenaCandidateView: View {
         library.visibleIssues(for: bundle)
     }
 
+    private var dismissedIssueKinds: [CullingIssue.Kind] {
+        library.dismissedIssueKinds(for: bundle)
+    }
+
     private var compareSelectionIndex: Int? {
         library.compareSelectionIndex(for: bundle.id)
     }
@@ -517,6 +521,19 @@ private struct ArenaCandidateView: View {
         .background(.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .onTapGesture(perform: onSelect)
+        .contextMenu {
+            ForEach(displayedIssues) { issue in
+                Button("把“\(issue.summary)”标记为误判") {
+                    library.markIssueAsFalsePositive(for: bundle.id, kind: issue.kind)
+                }
+            }
+
+            ForEach(dismissedIssueKinds, id: \.self) { kind in
+                Button("恢复“\(kind.title)”提示") {
+                    library.restoreDismissedIssue(for: bundle.id, kind: kind)
+                }
+            }
+        }
         .overlay {
             if isSelected {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
