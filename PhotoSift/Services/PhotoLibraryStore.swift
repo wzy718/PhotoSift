@@ -2229,10 +2229,9 @@ final class PhotoLibraryStore {
             savedAt: Date()
         )
 
-        projectSnapshotSavedAt = snapshot.savedAt
-
         do {
             try projectPersistence.save(snapshot: snapshot)
+            projectSnapshotSavedAt = snapshot.savedAt
             refreshRecentProjects()
             lastProjectPersistenceError = nil
         } catch {
