@@ -112,16 +112,16 @@ struct PhotoSiftApp: App {
                 .disabled(!library.hasSelectedBundle)
                 .keyboardShortcut(library.shortcutKeyEquivalent(for: .keep), modifiers: [])
 
-                Button("拒绝当前照片") {
+                Button(library.canRejectSelectedBundle ? "拒绝当前照片" : (library.selectedBundleTrashProtectionSummary.map { "当前照片已\($0)保护" } ?? "拒绝当前照片")) {
                     library.rejectSelectedBundle()
                 }
-                .disabled(!library.hasSelectedBundle)
+                .disabled(!library.canRejectSelectedBundle)
                 .keyboardShortcut(library.shortcutKeyEquivalent(for: .reject), modifiers: [])
 
-                Button("放入删除篮") {
+                Button(library.canRejectSelectedBundle ? "放入删除篮" : (library.selectedBundleTrashProtectionSummary.map { "当前照片已\($0)保护" } ?? "放入删除篮")) {
                     library.rejectSelectedBundle()
                 }
-                .disabled(!library.hasSelectedBundle)
+                .disabled(!library.canRejectSelectedBundle)
                 .keyboardShortcut(.delete, modifiers: [])
 
                 Divider()

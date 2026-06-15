@@ -432,6 +432,15 @@ final class PhotoLibraryStore {
         selectedBundle != nil
     }
 
+    var canRejectSelectedBundle: Bool {
+        guard let selectedBundle else { return false }
+        return !selectedBundle.isProtectedFromTrash
+    }
+
+    var selectedBundleTrashProtectionSummary: String? {
+        selectedBundle?.trashProtectionSummary
+    }
+
     var protectedBundleCount: Int {
         bundles.filter(\.isProtectedFromTrash).count
     }
