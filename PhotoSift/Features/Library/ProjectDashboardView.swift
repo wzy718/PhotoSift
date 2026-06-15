@@ -13,6 +13,10 @@ struct ProjectDashboardView: View {
                     scanStatusSection
                 }
 
+                if shouldShowAttentionSection {
+                    attentionSection
+                }
+
                 localProjectSection
 
                 if library.hasRecentProjects {
@@ -331,6 +335,27 @@ struct ProjectDashboardView: View {
                     .buttonStyle(.bordered)
                 }
             }
+
+            if !library.scanState.isScanning, !library.bundles.isEmpty {
+                Divider()
+
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(scanNextStepTitle)
+                            .font(.callout.weight(.semibold))
+                        Text(scanNextStepMessage)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    Button(scanNextStepActionTitle) {
+                        library.openRecommendedLandingTab()
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+            }
         }
         .padding(20)
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -368,6 +393,145 @@ struct ProjectDashboardView: View {
         return library.currentProjectFolders.isEmpty
             ? "导入文件夹后，这里会持续显示扫描进度。"
             : "当前这批来源已经扫完，后面可以继续整理或重新扫描。"
+    }
+
+    private var scanNextStepTitle: String {
+        switch library.projectMode {
+        case .travel:
+            return "这批照片已经可以开始整理了"
+        case .photographer:
+            return library.hasComparableMomentGroups ? "可以直接开始收窄候选了" : "可以先开始第一轮筛选了"
+        }
+    }
+
+    private var scanNextStepMessage: String {
+        switch library.projectMode {
+        case .travel:
+            return "建议先去时间线按天粗看一遍，把明显不要的内容先打上拒绝。"
+        case .photographer:
+            return library.hasComparableMomentGroups
+                ? "建议先去同一瞬间收窄候选；如果已经有想比的两张，也可以直接进擂台。"
+                : "当前还没形成足够多的相似候选，先去时间线看第一轮会更顺。"
+        }
+    }
+
+    private var scanNextStepActionTitle: String {
+        switch library.recommendedLandingTab {
+        case .timeline:
+            return "去时间线"
+        case .moments:
+            return "去同一瞬间"
+        case .arena:
+            return "去擂台"
+        case .trash:
+            return "去删除篮"
+        case .project:
+            return "继续整理"
+        case .settings:
+            return "去设置"
+        }
+    }
+
+    private var shouldShowAttentionSection: Bool {
+        library.hasUnavailableProjectFolders
+            || library.lastScanFailureMessage != nil
+            || library.skippedFileCount > 0
+    }
+
+    private var attentionSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionTitle(
+                title: "现在需要留意",
+                subtitle: attentionSubtitle
+            )
+
+            VStack(alignment: .leading, spacing: 12) {
+                if library.hasUnavailableProjectFolders {
+                    AttentionActionCard(
+                        title: unavailableSourcesAttentionTitle,
+                        message: library.projectSourceAvailabilitySummary,
+                        footnote: unavailableSourcesAttentionFootnote,
+                        actionTitle: library.canRepairUnavailableProjectFolders ? "重新连接来源" : nil,
+                        action: library.canRepairUnavailableProjectFolders ? { library.repairUnavailableProjectFolders() } : nil
+                    )
+                }
+
+                if let scanFailureMessage = library.lastScanFailureMessage {
+                    AttentionActionCard(
+                        title: "上次扫描中途停下了",
+                        message: scanFailureMessage,
+                        footnote: library.hasPausedScan
+                            ? "当前项目还保留了断点。来源都在线后，可以直接继续扫下去。"
+                            : "这次没有保留下断点。来源恢复后，需要重新扫描当前项目。",
+                        actionTitle: library.canRescanCurrentProject ? library.scanActionTitle : nil,
+                        action: library.canRescanCurrentProject ? { library.rescanCurrentProject() } : nil
+                    )
+                }
+
+                if library.skippedFileCount > 0 {
+                    AttentionActionCard(
+                        title: "有一些文件这次没导入",
+                        message: skippedFilesAttentionMessage,
+                        footnote: "这不会影响已经识别出来的照片；常见照片、RAW、XMP 和视频附件仍会正常导入。",
+                        actionTitle: nil,
+                        action: nil
+                    )
+                }
+            }
+        }
+        .padding(20)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    private var attentionSubtitle: String {
+        let count = [
+            library.hasUnavailableProjectFolders,
+            library.lastScanFailureMessage != nil,
+            library.skippedFileCount > 0
+        ]
+        .filter { $0 }
+        .count
+
+        if count == 1 {
+            return "把这一项处理掉，后面的整理会更顺。"
+        }
+
+        return "这里集中放恢复项目和继续整理前最容易卡住的事。"
+    }
+
+    private var unavailableSourcesAttentionTitle: String {
+        switch (library.unavailableOfflineFolderCount > 0, library.unavailablePermissionFolderCount > 0) {
+        case (true, true):
+            return "有些来源没连上，还有些需要重新授权"
+        case (true, false):
+            return "有来源对应的设备还没连上"
+        case (false, true):
+            return "有来源需要重新授权"
+        case (false, false):
+            return "有一部分来源暂时不可用"
+        }
+    }
+
+    private var unavailableSourcesAttentionFootnote: String {
+        if let recoveryDetail = library.lastScanFailureMessage == nil ? nil : unavailableSourceRecoveryFootnote {
+            return recoveryDetail
+        }
+
+        return "处理好这些来源后，当前项目的恢复、重扫和继续整理都会更顺。"
+    }
+
+    private var unavailableSourceRecoveryFootnote: String {
+        library.hasPausedScan
+            ? "这也会影响断点续扫。把来源接回后，就能从上次停下的位置继续。"
+            : "如果你打算重新扫描当前项目，最好先把这些来源恢复好。"
+    }
+
+    private var skippedFilesAttentionMessage: String {
+        if let summary = library.skippedFileSummaryText {
+            return "这次一共跳过了 \(library.skippedFileCount) 个文件，主要是：\(summary)。"
+        }
+
+        return "这次一共跳过了 \(library.skippedFileCount) 个文件。"
     }
 
     private var recentProjectsSection: some View {
@@ -426,9 +590,9 @@ struct ProjectDashboardView: View {
                 )
 
                 LocalProjectTile(
-                    title: "记录文件",
-                    value: library.hasProjectSnapshotRecord ? "last-project.json" : "暂时没有",
-                    detail: library.hasProjectSnapshotRecord ? library.projectSnapshotFileSizeTitle : "还没有写入到磁盘",
+                    title: "项目记录",
+                    value: library.hasProjectSnapshotRecord ? "已保存在本机" : "暂时还没有",
+                    detail: library.hasProjectSnapshotRecord ? library.projectSnapshotFileSizeTitle : "导入后会自动建立",
                     systemImage: "doc.text"
                 )
 
@@ -440,22 +604,24 @@ struct ProjectDashboardView: View {
                 )
             }
 
-            Text(library.projectSnapshotPathHint)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
+            Text(
+                library.hasProjectSnapshotRecord
+                    ? "项目记录已经保存在本机；如果要排查恢复问题，可以直接在访达里打开。"
+                    : "导入后，项目记录会自动保存在本机，方便你下次继续整理。"
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
 
             if let persistenceError = library.lastProjectPersistenceError {
                 Label("本地项目记录这次没写成功：\(persistenceError)", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
                     .foregroundStyle(.orange)
-            }
+                }
 
             if library.canRevealCurrentProjectTrashLog {
-                Text(library.trashLogPathHint)
+                Text("如果要回看上次清理的完整清单，可以直接在访达里打开日志文件。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
             }
 
             HStack(spacing: 10) {
@@ -465,13 +631,13 @@ struct ProjectDashboardView: View {
                 .buttonStyle(.bordered)
                 .disabled(!library.canCloseCurrentProject)
 
-                Button("在访达里显示项目记录") {
+                Button("打开项目记录") {
                     library.revealProjectSnapshotFile()
                 }
                 .buttonStyle(.bordered)
                 .disabled(!library.hasProjectSnapshotRecord)
 
-                Button("在访达里显示日志文件") {
+                Button("打开日志文件") {
                     library.revealTrashLogFile()
                 }
                 .buttonStyle(.bordered)
@@ -1115,6 +1281,43 @@ private struct SkippedTypeTile: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
+        .background(.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(.separator.opacity(0.55), lineWidth: 1)
+        }
+    }
+}
+
+private struct AttentionActionCard: View {
+    let title: String
+    let message: String
+    let footnote: String
+    let actionTitle: String?
+    let action: (() -> Void)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.headline)
+
+            Text(message)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+            Text(footnote)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Spacer(minLength: 0)
+
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 168, alignment: .leading)
+        .padding(16)
         .background(.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 8, style: .continuous)

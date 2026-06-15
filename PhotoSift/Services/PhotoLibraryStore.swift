@@ -9,6 +9,7 @@ enum ActionFeedbackAction: Equatable {
     case openRecommendedNextStep
     case repairProjectSources
     case resumeScan
+    case restartScan
     case openExport
     case revealLatestExportFolder
     case revealTrashLog
@@ -23,6 +24,8 @@ enum ActionFeedbackAction: Equatable {
             return "去修复来源"
         case .resumeScan:
             return "继续扫描"
+        case .restartScan:
+            return "重新扫描"
         case .openExport:
             return "去导出"
         case .revealLatestExportFolder:
@@ -990,7 +993,7 @@ final class PhotoLibraryStore {
                     tone: .warning,
                     title: "已恢复 \(repairedCount) 个来源，可以重新开始上次中断的扫描。",
                     details: feedbackDetails.isEmpty ? restoredProjectScanRecoveryDetails(canResumeScan: false) : feedbackDetails,
-                    action: .openRecommendedLanding
+                    action: .restartScan
                 )
                 return
             }
@@ -1411,6 +1414,8 @@ final class PhotoLibraryStore {
         case .repairProjectSources:
             repairUnavailableProjectFolders()
         case .resumeScan:
+            rescanCurrentProject()
+        case .restartScan:
             rescanCurrentProject()
         case .openExport:
             presentExportSheet()
@@ -2087,12 +2092,7 @@ final class PhotoLibraryStore {
                         pendingScanTermination = nil
                         scanState = .completed(scanCompletionMessage(for: result))
                         persistCurrentProject()
-                        actionFeedback = ActionFeedback(
-                            tone: .success,
-                            title: "这次扫描已经完成。",
-                            details: modeWorkflowDetails(for: projectMode),
-                            action: .openRecommendedLanding
-                        )
+                        actionFeedback = scanCompletionFeedback(for: result)
                     }
                 }
             } catch is CancellationError {
@@ -2115,7 +2115,7 @@ final class PhotoLibraryStore {
                             ? "可以重新扫描当前项目。"
                             : "当前进度已经保留，可以稍后继续扫描当前项目。"
                     ],
-                    action: .resumeScan
+                    action: activeScanCheckpoint == nil ? .restartScan : .resumeScan
                 )
             }
         }
@@ -2298,7 +2298,7 @@ final class PhotoLibraryStore {
                     : "\(successPrefix)，需要重新开始上次中断的扫描。",
                 details: restoredProjectScanRecoveryDetails(canResumeScan: canResumeScan)
                     + modeWorkflowDetails(for: restored.snapshot.projectMode),
-                action: canResumeScan ? .resumeScan : .openRecommendedLanding
+                action: canResumeScan ? .resumeScan : .restartScan
             )
         }
 
@@ -2429,6 +2429,62 @@ final class PhotoLibraryStore {
         return result.skippedFileCount > 0
             ? "扫描完成，跳过了 \(result.skippedFileCount) 个不支持文件"
             : "扫描完成"
+    }
+
+    private func scanCompletionFeedback(for result: ScanResult) -> ActionFeedback {
+        if result.bundles.isEmpty {
+            var details = ["一共扫过 \(result.visitedFileCount) 个文件，但还没有找到可导入的照片。"]
+
+            if result.skippedFileCount > 0 {
+                if let skippedSummaryText = skippedFileSummaryText {
+                    details.append("这次跳过了 \(result.skippedFileCount) 个不支持文件，主要是：\(skippedSummaryText)。")
+                } else {
+                    details.append("这次跳过了 \(result.skippedFileCount) 个不支持文件。")
+                }
+            }
+
+            details.append("可以换一个包含照片的文件夹重试，或者先检查来源是不是选对了。")
+
+            return ActionFeedback(
+                tone: .warning,
+                title: "这次扫描结束了，但还没找到可导入照片。",
+                details: details
+            )
+        }
+
+        var details = [
+            "一共扫过 \(result.visitedFileCount) 个文件，识别出 \(result.importedFileCount) 个可用文件，整理成 \(stats.totalBundles) 组照片。"
+        ]
+
+        if stats.issueBundleCount > 0 {
+            details.append("其中有 \(stats.issueBundleCount) 组照片带提示，共 \(stats.issueCount) 条，建议优先看这些。")
+        }
+
+        if result.skippedFileCount > 0 {
+            if let skippedSummaryText = skippedFileSummaryText {
+                details.append("另外跳过了 \(result.skippedFileCount) 个不支持文件，主要是：\(skippedSummaryText)。")
+            } else {
+                details.append("另外跳过了 \(result.skippedFileCount) 个不支持文件。")
+            }
+        }
+
+        switch projectMode {
+        case .travel:
+            details.append("下一步建议先去时间线按天粗看，再回删除篮统一核对。")
+        case .photographer:
+            if hasComparableMomentGroups {
+                details.append("下一步建议先去同一瞬间收窄候选，再进擂台快速比较。")
+            } else {
+                details.append("下一步建议先去时间线看第一轮，把值得留的候选先标出来。")
+            }
+        }
+
+        return ActionFeedback(
+            tone: .success,
+            title: result.skippedFileCount > 0 ? "这次扫描已经完成，另外跳过了一些不支持文件。" : "这次扫描已经完成。",
+            details: details,
+            action: .openRecommendedLanding
+        )
     }
 
     private func makeScanSourceFolders(from urls: [URL]) -> [ScanSourceFolder] {

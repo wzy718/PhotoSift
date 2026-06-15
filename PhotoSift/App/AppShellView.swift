@@ -10,11 +10,25 @@ struct AppShellView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $selection) {
-                ForEach(AppTab.allCases) { tab in
-                    Label(tab.title, systemImage: tab.systemImage)
-                        .tag(tab as AppTab?)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(AppTab.allCases) { tab in
+                        Button {
+                            selectSidebarTab(tab)
+                        } label: {
+                            SidebarTabRow(
+                                tab: tab,
+                                isSelected: currentTab == tab
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .accessibilityLabel(tab.title)
+                    }
                 }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 12)
             }
             .navigationTitle("PhotoSift")
             .navigationSplitViewColumnWidth(min: 180, ideal: 220)
@@ -50,6 +64,7 @@ struct AppShellView: View {
                     Group {
                         currentTab.content()
                     }
+                    .id(currentTab)
                     .frame(minWidth: 720, maxWidth: .infinity, maxHeight: .infinity)
 
                     SelectedBundleInspector()
@@ -255,6 +270,40 @@ struct AppShellView: View {
 
         selection = library.recommendedLandingTab
         hasAutoOpenedWorkTab = true
+    }
+
+    private func selectSidebarTab(_ tab: AppTab) {
+        guard selection != tab else { return }
+        selection = tab
+        hasAutoOpenedWorkTab = true
+    }
+}
+
+private struct SidebarTabRow: View {
+    let tab: AppTab
+    let isSelected: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: tab.systemImage)
+                .font(.callout)
+                .frame(width: 18)
+
+            Text(tab.title)
+                .font(.callout.weight(isSelected ? .semibold : .regular))
+
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(backgroundColor, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    private var backgroundColor: Color {
+        isSelected ? Color.accentColor.opacity(0.14) : .clear
     }
 }
 
