@@ -648,7 +648,11 @@ private struct RecentTrashOperationCard: View {
             }
 
             if operation.items.count > visibleItems.count {
-                Text("这里只先展示前 \(visibleItems.count) 个文件，完整记录可以从日志里查看。")
+                Text(
+                    canRevealLog
+                        ? "这里只先展示前 \(visibleItems.count) 个文件，完整记录可以从日志里查看。"
+                        : "这里只先展示前 \(visibleItems.count) 个文件，剩余内容也已经跟着当前项目一起记住了。"
+                )
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

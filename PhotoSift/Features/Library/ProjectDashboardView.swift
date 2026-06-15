@@ -512,13 +512,17 @@ struct ProjectDashboardView: View {
         VStack(alignment: .leading, spacing: 14) {
             SectionTitle(
                 title: "最近一次清理",
-                subtitle: isUndoable ? "这次整理里最后一次移入废纸篓的结果" : "来自本机删除日志的最近记录"
+                subtitle: isUndoable
+                    ? "这次整理里最后一次移入废纸篓的结果"
+                    : (library.canRevealCurrentProjectTrashLog ? "来自本机删除日志的最近记录" : "当前项目记住的最近一次清理")
             )
 
             Text(
                 isUndoable
                     ? "删掉的文件、当时使用的策略和是否还能撤销，都可以在这里直接回看。"
-                    : "这条记录主要用来回看当时删了什么；如果还想恢复，先确认这些文件现在是不是还在废纸篓里。"
+                    : (library.canRevealCurrentProjectTrashLog
+                        ? "这条记录主要用来回看当时删了什么；如果还想恢复，先确认这些文件现在是不是还在废纸篓里。"
+                        : "这条记录是当前项目自己记住的最近一次清理。即使没额外写日志文件，你也还能回看当时删了什么。")
             )
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -829,11 +833,12 @@ private struct RecentTrashCard: View {
                     .buttonStyle(.borderedProminent)
                 }
 
-                Button("打开删除日志") {
-                    onRevealLog()
+                if canRevealLog {
+                    Button("打开删除日志") {
+                        onRevealLog()
+                    }
+                    .buttonStyle(.bordered)
                 }
-                .buttonStyle(.bordered)
-                .disabled(!canRevealLog)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
