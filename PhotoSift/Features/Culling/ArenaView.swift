@@ -522,6 +522,22 @@ private struct ArenaCandidateView: View {
         .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .onTapGesture(perform: onSelect)
         .contextMenu {
+            Button(bundle.isFavorite ? "取消收藏" : "加入收藏") {
+                library.toggleFavorite(for: bundle.id)
+            }
+
+            Button(bundle.isProcessed ? "取消已处理" : "标记为已处理") {
+                library.toggleProcessed(for: bundle.id)
+            }
+
+            Button(bundle.isLocked ? "取消锁定" : "锁定保护") {
+                library.toggleLock(for: bundle.id)
+            }
+
+            if !displayedIssues.isEmpty || !dismissedIssueKinds.isEmpty {
+                Divider()
+            }
+
             ForEach(displayedIssues) { issue in
                 Button("把“\(issue.summary)”标记为误判") {
                     library.markIssueAsFalsePositive(for: bundle.id, kind: issue.kind)

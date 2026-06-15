@@ -186,6 +186,20 @@ struct PhotoBundleCard: View {
 
             Divider()
 
+            Button(bundle.isFavorite ? "取消收藏" : "加入收藏") {
+                library.toggleFavorite(for: bundle.id)
+            }
+
+            Button(bundle.isProcessed ? "取消已处理" : "标记为已处理") {
+                library.toggleProcessed(for: bundle.id)
+            }
+
+            Button(bundle.isLocked ? "取消锁定" : "锁定保护") {
+                library.toggleLock(for: bundle.id)
+            }
+
+            Divider()
+
             if canMergePendingIntoCurrent {
                 Button("和待合并照片放到同一组") {
                     library.mergePendingGroup(into: bundle.id)
