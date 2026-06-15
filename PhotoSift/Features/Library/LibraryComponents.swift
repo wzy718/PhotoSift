@@ -125,8 +125,8 @@ struct PhotoBundleCard: View {
                     Label("拒绝", systemImage: "xmark")
                 }
                 .labelStyle(.iconOnly)
-                .disabled(bundle.isLocked)
-                .help(bundle.isLocked ? "已锁定，不能拒绝" : "拒绝（\(library.shortcutKeyLabel(for: .reject))）")
+                .disabled(bundle.isProtectedFromTrash)
+                .help(bundle.trashProtectionSummary.map { "已\($0)保护，不能拒绝" } ?? "拒绝（\(library.shortcutKeyLabel(for: .reject))）")
 
                 Button(compareSelectionIndex == nil ? "对比" : "已选") {
                     library.toggleCompareSelection(for: bundle.id)

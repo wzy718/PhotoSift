@@ -540,6 +540,12 @@ struct PhotoBundle: Identifiable, Hashable, Codable {
         return reasons
     }
 
+    var trashProtectionSummary: String? {
+        let reasons = protectionReasons
+        guard !reasons.isEmpty else { return nil }
+        return reasons.joined(separator: "、")
+    }
+
     var isManuallyGrouped: Bool {
         groupKey != recognizedGroupKey
     }

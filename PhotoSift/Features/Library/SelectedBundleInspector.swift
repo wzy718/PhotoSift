@@ -339,7 +339,8 @@ private struct BundleInspectorContent: View {
                             library.updateDecision(for: bundle.id, decision: .reject)
                         }
                         .buttonStyle(.bordered)
-                        .disabled(bundle.isLocked)
+                        .disabled(bundle.isProtectedFromTrash)
+                        .help(bundle.trashProtectionSummary.map { "已\($0)保护，不能拒绝" } ?? "把这张照片放入删除篮")
                     }
 
                     HStack(spacing: 8) {
