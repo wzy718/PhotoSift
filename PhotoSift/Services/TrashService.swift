@@ -80,14 +80,22 @@ struct TrashService {
         try? appSupportDirectory().appendingPathComponent("trash-operations.json")
     }
 
-    func latestLoggedOperation(for projectID: UUID? = nil) -> TrashOperationLog? {
+    func loggedOperations(for projectID: UUID? = nil) -> [TrashOperationLog] {
         let operations = loadOperations()
 
         guard let projectID else {
-            return operations.last
+            return operations
         }
 
-        return operations.last { $0.projectID == projectID }
+        return operations.filter { $0.projectID == projectID }
+    }
+
+    func latestLoggedOperation(for projectID: UUID? = nil) -> TrashOperationLog? {
+        loggedOperations(for: projectID).last
+    }
+
+    func loggedOperationCount(for projectID: UUID?) -> Int {
+        loggedOperations(for: projectID).count
     }
 
     func makePlan(for bundles: [PhotoBundle], policy: RawDeletionPolicy) -> TrashPlan {

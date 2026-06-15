@@ -119,7 +119,7 @@ struct ReviewTrashView: View {
                         RecentTrashOperationCard(
                             operation: lastTrashOperation,
                             visibleItems: Array(recentTrashItems),
-                            canRevealLog: library.trashLogFileURL != nil && library.savesTrashLog,
+                            canRevealLog: library.canRevealCurrentProjectTrashLog,
                             onRevealLog: library.revealTrashLogFile
                         )
                     }

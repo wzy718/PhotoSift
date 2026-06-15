@@ -296,10 +296,8 @@ struct ProjectDashboardView: View {
 
                 LocalProjectTile(
                     title: "删除日志",
-                    value: library.hasTrashLogRecord ? "trash-operations.json" : "暂时没有",
-                    detail: library.hasTrashLogRecord
-                        ? library.trashLogFileSizeTitle
-                        : (library.savesTrashLog ? "下次移入废纸篓后会自动生成" : "当前已经关闭日志记录"),
+                    value: library.currentProjectTrashLogTitle,
+                    detail: library.currentProjectTrashLogDetail,
                     systemImage: "list.bullet.rectangle"
                 )
             }
@@ -309,7 +307,7 @@ struct ProjectDashboardView: View {
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
 
-            if library.hasTrashLogRecord {
+            if library.canRevealCurrentProjectTrashLog {
                 Text(library.trashLogPathHint)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -333,7 +331,7 @@ struct ProjectDashboardView: View {
                     library.revealTrashLogFile()
                 }
                 .buttonStyle(.bordered)
-                .disabled(!library.hasTrashLogRecord)
+                .disabled(!library.canRevealCurrentProjectTrashLog)
 
                 Button("清空当前项目") {
                     showsClearConfirmation = true
@@ -507,7 +505,7 @@ struct ProjectDashboardView: View {
             RecentTrashCard(
                 operation: operation,
                 canUndo: isUndoable,
-                canRevealLog: library.hasTrashLogRecord,
+                canRevealLog: library.canRevealCurrentProjectTrashLog,
                 onUndo: library.undoLastTrashOperation,
                 onRevealLog: library.revealTrashLogFile
             )

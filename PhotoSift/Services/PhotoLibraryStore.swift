@@ -527,6 +527,39 @@ final class PhotoLibraryStore {
         return FileManager.default.fileExists(atPath: trashLogFileURL.path)
     }
 
+    var currentProjectTrashLogOperationCount: Int {
+        guard let currentProjectID else { return 0 }
+        return trashService.loggedOperationCount(for: currentProjectID)
+    }
+
+    var hasCurrentProjectTrashLogRecord: Bool {
+        currentProjectTrashLogOperationCount > 0
+    }
+
+    var canRevealCurrentProjectTrashLog: Bool {
+        hasCurrentProjectTrashLogRecord && hasTrashLogRecord
+    }
+
+    var currentProjectTrashLogTitle: String {
+        guard hasCurrentProjectTrashLogRecord else { return "暂时没有" }
+
+        if currentProjectTrashLogOperationCount == 1 {
+            return "1 次记录"
+        }
+
+        return "\(currentProjectTrashLogOperationCount) 次记录"
+    }
+
+    var currentProjectTrashLogDetail: String {
+        if hasCurrentProjectTrashLogRecord {
+            return "当前项目已经记下 \(currentProjectTrashLogOperationCount) 次清理，日志文件大小 \(trashLogFileSizeTitle)。"
+        }
+
+        return savesTrashLog
+            ? "当前项目还没写入删除日志。下次移入废纸篓后会自动记下。"
+            : "当前已经关闭日志记录。删完后不会留下本地清单。"
+    }
+
     var trashLogPathHint: String {
         trashLogFileURL?.path ?? "暂时不可用"
     }
