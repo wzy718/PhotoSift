@@ -466,11 +466,11 @@ final class PhotoLibraryStore {
     }
 
     var canCloseCurrentProject: Bool {
-        (!currentProjectFolders.isEmpty || !bundles.isEmpty) && !scanState.isScanning
+        hasActiveProject && !scanState.isScanning
     }
 
     var canClearCurrentProject: Bool {
-        (!currentProjectFolders.isEmpty || !bundles.isEmpty) && !scanState.isScanning
+        hasActiveProject && !scanState.isScanning
     }
 
     var canRescanCurrentProject: Bool {
@@ -487,6 +487,10 @@ final class PhotoLibraryStore {
 
     var canExportLibrary: Bool {
         !bundles.isEmpty
+    }
+
+    var hasActiveProject: Bool {
+        !currentProjectFolders.isEmpty || !bundles.isEmpty
     }
 
     var recommendedRawDeletionPolicy: RawDeletionPolicy {
@@ -1050,6 +1054,7 @@ final class PhotoLibraryStore {
         activeScanCheckpoint = nil
         currentScanningFolderName = nil
         projectMode = defaultProjectMode
+        resetProjectScopedPreferences()
         projectSnapshotSavedAt = nil
         lastTrashOperation = nil
         latestLoggedTrashOperation = nil
@@ -2090,6 +2095,7 @@ final class PhotoLibraryStore {
         activeScanCheckpoint = nil
         currentScanningFolderName = nil
         projectMode = defaultProjectMode
+        resetProjectScopedPreferences()
         projectSnapshotSavedAt = nil
         actionFeedback = nil
         bundleCullingUndoStack = []
@@ -2597,6 +2603,12 @@ final class PhotoLibraryStore {
     private func clearRejectedDecisionIfProtected(in bundle: inout PhotoBundle) {
         guard bundle.isProtectedFromTrash, bundle.decision == .reject else { return }
         bundle.decision = .undecided
+    }
+
+    private func resetProjectScopedPreferences() {
+        rawDeletionPolicy = .protectRaw
+        savesTrashLog = true
+        enabledIssueKinds = Set(CullingIssue.Kind.allCases)
     }
 
     private func manualGroupKey(for bundle: PhotoBundle) -> String {

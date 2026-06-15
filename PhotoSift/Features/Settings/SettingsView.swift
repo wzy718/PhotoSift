@@ -31,25 +31,31 @@ struct SettingsView: View {
             }
 
             Section("模式联动建议") {
-                ModeLinkedRecommendationCard(
-                    title: "当前删除建议",
-                    detail: library.recommendedRawDeletionPolicy.detail,
-                    footnote: "当前项目模式：\(library.projectMode.title)；当前实际策略：\(library.rawDeletionPolicy.title)。",
-                    actionTitle: "套用推荐删除策略",
-                    action: { library.updateRawDeletionPolicy(library.recommendedRawDeletionPolicy) }
-                )
+                if library.hasActiveProject {
+                    ModeLinkedRecommendationCard(
+                        title: "当前删除建议",
+                        detail: library.recommendedRawDeletionPolicy.detail,
+                        footnote: "当前项目模式：\(library.projectMode.title)；当前实际策略：\(library.rawDeletionPolicy.title)。",
+                        actionTitle: "套用推荐删除策略",
+                        action: { library.updateRawDeletionPolicy(library.recommendedRawDeletionPolicy) }
+                    )
 
-                ModeLinkedRecommendationCard(
-                    title: "当前导出建议",
-                    detail: library.recommendedExportSummaryText,
-                    footnote: "这只影响你这次打开导出弹窗时的默认建议，不会直接导出。",
-                    actionTitle: "打开导出设置",
-                    action: { library.presentExportSheet() }
-                )
+                    ModeLinkedRecommendationCard(
+                        title: "当前导出建议",
+                        detail: library.recommendedExportSummaryText,
+                        footnote: "这只影响你这次打开导出弹窗时的默认建议，不会直接导出。",
+                        actionTitle: "打开导出设置",
+                        action: { library.presentExportSheet() }
+                    )
 
-                Text("这些只是当前模式下更顺手的默认建议，不会偷偷改掉你已经做过的标记和筛选结果。")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                    Text("这些只是当前模式下更顺手的默认建议，不会偷偷改掉你已经做过的标记和筛选结果。")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("先导入一个项目，这里才会根据当前项目的整理方式，给出删图和导出的建议。")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Section("扫描") {
@@ -116,70 +122,88 @@ struct SettingsView: View {
             }
 
             Section("删除策略") {
-                Picker("RAW 处理", selection: Binding(
-                    get: { library.rawDeletionPolicy },
-                    set: { library.updateRawDeletionPolicy($0) }
-                )) {
-                    ForEach(RawDeletionPolicy.allCases) { policy in
-                        Text(policy.title).tag(policy)
+                if library.hasActiveProject {
+                    Picker("RAW 处理", selection: Binding(
+                        get: { library.rawDeletionPolicy },
+                        set: { library.updateRawDeletionPolicy($0) }
+                    )) {
+                        ForEach(RawDeletionPolicy.allCases) { policy in
+                            Text(policy.title).tag(policy)
+                        }
                     }
+                    .pickerStyle(.radioGroup)
+
+                    Text(library.rawDeletionPolicy.detail)
+                        .foregroundStyle(.secondary)
+
+                    Toggle("保存删除日志", isOn: Binding(
+                        get: { library.savesTrashLog },
+                        set: { library.updateSavesTrashLog($0) }
+                    ))
+
+                    Text(library.savesTrashLog
+                        ? "每次移入废纸篓都会把清单记到本地，方便回看这次动了哪些文件。"
+                        : "关闭后不会留下本地删除日志，但当前这次操作仍然可以直接撤销。")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("这里管的是当前项目的删图策略。先导入项目，再决定要不要保护 RAW、要不要记删除日志。")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
-                .pickerStyle(.radioGroup)
-
-                Text(library.rawDeletionPolicy.detail)
-                    .foregroundStyle(.secondary)
-
-                Toggle("保存删除日志", isOn: Binding(
-                    get: { library.savesTrashLog },
-                    set: { library.updateSavesTrashLog($0) }
-                ))
-
-                Text(library.savesTrashLog
-                    ? "每次移入废纸篓都会把清单记到本地，方便回看这次动了哪些文件。"
-                    : "关闭后不会留下本地删除日志，但当前这次操作仍然可以直接撤销。")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
             }
 
             Section("废片提示") {
-                ForEach(CullingIssue.Kind.allCases, id: \.self) { kind in
-                    Toggle(kind.title, isOn: Binding(
-                        get: { library.enabledIssueKinds.contains(kind) },
-                        set: { library.setIssueKind(kind, isEnabled: $0) }
-                    ))
-                }
+                if library.hasActiveProject {
+                    ForEach(CullingIssue.Kind.allCases, id: \.self) { kind in
+                        Toggle(kind.title, isOn: Binding(
+                            get: { library.enabledIssueKinds.contains(kind) },
+                            set: { library.setIssueKind(kind, isEnabled: $0) }
+                        ))
+                    }
 
-                Text("关闭后，这类提示会从网格、详情栏、擂台和删除判断里一起隐藏。")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                    Text("关闭后，这类提示会从网格、详情栏、擂台和删除判断里一起隐藏。")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("先导入项目，这里才会显示当前项目启用中的废片提示。")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Section("当前项目") {
-                LabeledContent("照片单元", value: "\(library.stats.totalBundles)")
-                LabeledContent("已扫文件", value: "\(library.visitedFileCount)")
-                LabeledContent("识别文件", value: "\(library.importedFileCount)")
-                LabeledContent("含 RAW", value: "\(library.stats.rawBundles)")
-                LabeledContent("删除篮", value: "\(library.stats.rejectedBundles)")
-                LabeledContent("已收藏", value: "\(library.stats.favoriteBundles)")
-                LabeledContent("已处理", value: "\(library.stats.processedBundles)")
-                LabeledContent("带颜色标记", value: "\(library.stats.colorTaggedBundles)")
-                LabeledContent("跳过文件", value: "\(library.skippedFileCount)")
-                LabeledContent("来源文件夹", value: library.currentProjectSummary)
-                LabeledContent("在线来源", value: "\(library.availableProjectFolderCount)")
-                LabeledContent("离线来源", value: "\(library.unavailableProjectFolderCount)")
+                if library.hasActiveProject {
+                    LabeledContent("照片单元", value: "\(library.stats.totalBundles)")
+                    LabeledContent("已扫文件", value: "\(library.visitedFileCount)")
+                    LabeledContent("识别文件", value: "\(library.importedFileCount)")
+                    LabeledContent("含 RAW", value: "\(library.stats.rawBundles)")
+                    LabeledContent("删除篮", value: "\(library.stats.rejectedBundles)")
+                    LabeledContent("已收藏", value: "\(library.stats.favoriteBundles)")
+                    LabeledContent("已处理", value: "\(library.stats.processedBundles)")
+                    LabeledContent("带颜色标记", value: "\(library.stats.colorTaggedBundles)")
+                    LabeledContent("跳过文件", value: "\(library.skippedFileCount)")
+                    LabeledContent("来源文件夹", value: library.currentProjectSummary)
+                    LabeledContent("在线来源", value: "\(library.availableProjectFolderCount)")
+                    LabeledContent("离线来源", value: "\(library.unavailableProjectFolderCount)")
 
-                if library.hasUnavailableProjectFolders {
-                    Text(library.projectSourceAvailabilitySummary)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                    if library.hasUnavailableProjectFolders {
+                        Text(library.projectSourceAvailabilitySummary)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
 
-                    if library.canRepairUnavailableProjectFolders {
-                        Button {
-                            library.repairUnavailableProjectFolders()
-                        } label: {
-                            Label("重新连接离线来源", systemImage: "externaldrive.badge.plus")
+                        if library.canRepairUnavailableProjectFolders {
+                            Button {
+                                library.repairUnavailableProjectFolders()
+                            } label: {
+                                Label("重新连接离线来源", systemImage: "externaldrive.badge.plus")
+                            }
                         }
                     }
+                } else {
+                    Text("还没有打开项目。导入照片后，这里会显示当前项目的体量、来源状态和删图准备情况。")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
             }
         }
