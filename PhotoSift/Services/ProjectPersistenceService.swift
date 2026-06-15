@@ -177,6 +177,12 @@ struct RecentProjectStatus: Identifiable, Hashable {
             }
             return record.hasPausedScan ? "可直接续扫" : "可直接打开"
         case let .sourcesNeedAttention(_, offlineCount, permissionCount):
+            if hadScanFailure, record.hasPausedScan {
+                return "修来源后可续扫"
+            }
+            if hadScanFailure {
+                return "修来源后可重扫"
+            }
             switch (offlineCount > 0, permissionCount > 0) {
             case (true, true):
                 return "来源待处理"
@@ -220,6 +226,14 @@ struct RecentProjectStatus: Identifiable, Hashable {
             }
 
             let summary = parts.joined(separator: " · ")
+
+            if hadScanFailure, record.hasPausedScan {
+                return summary + "。上次扫描中断了，修好来源后可以从断点继续。"
+            }
+
+            if hadScanFailure {
+                return summary + "。上次扫描中断了，修好来源后需要重新扫描当前项目。"
+            }
 
             switch (offlineCount > 0, permissionCount > 0) {
             case (true, true):
@@ -284,6 +298,12 @@ struct RecentProjectStatus: Identifiable, Hashable {
             }
             return "打开这个项目"
         case .sourcesNeedAttention:
+            if hadScanFailure, record.hasPausedScan {
+                return "打开并修来源后续扫"
+            }
+            if hadScanFailure {
+                return "打开并修来源后重扫"
+            }
             return "打开并修复来源"
         case .recordError:
             return "尝试打开项目"

@@ -940,22 +940,11 @@ final class PhotoLibraryStore {
             guard let restored = try projectPersistence.loadLastProject() else { return }
 
             applyRestoredProject(restored, restoredTitle: "已恢复上次项目")
-
-            if !restored.warnings.isEmpty {
-                actionFeedback = ActionFeedback(
-                    tone: .warning,
-                    title: restoredProjectSourceWarningTitle(prefix: "上次项目已经恢复"),
-                    details: restoredProjectSourceWarningDetails(from: restored.warnings, mode: restored.snapshot.projectMode),
-                    action: .repairProjectSources
-                )
-            } else {
-                actionFeedback = ActionFeedback(
-                    tone: .success,
-                    title: "上次项目已经恢复。",
-                    details: modeWorkflowDetails(for: restored.snapshot.projectMode),
-                    action: .openRecommendedLanding
-                )
-            }
+            actionFeedback = restoredProjectFeedback(
+                for: restored,
+                successPrefix: "上次项目已经恢复",
+                warningPrefix: "上次项目已经恢复"
+            )
         } catch {
             actionFeedback = ActionFeedback(
                 tone: .error,
@@ -989,22 +978,11 @@ final class PhotoLibraryStore {
             }
 
             applyRestoredProject(restored, restoredTitle: "已打开最近项目")
-
-            if !restored.warnings.isEmpty {
-                actionFeedback = ActionFeedback(
-                    tone: .warning,
-                    title: restoredProjectSourceWarningTitle(prefix: "项目已经打开"),
-                    details: restoredProjectSourceWarningDetails(from: restored.warnings, mode: restored.snapshot.projectMode),
-                    action: .repairProjectSources
-                )
-            } else {
-                actionFeedback = ActionFeedback(
-                    tone: .success,
-                    title: "最近项目已经打开。",
-                    details: modeWorkflowDetails(for: restored.snapshot.projectMode),
-                    action: .openRecommendedLanding
-                )
-            }
+            actionFeedback = restoredProjectFeedback(
+                for: restored,
+                successPrefix: "最近项目已经打开",
+                warningPrefix: "项目已经打开"
+            )
         } catch {
             actionFeedback = ActionFeedback(
                 tone: .error,
@@ -2168,11 +2146,69 @@ final class PhotoLibraryStore {
         }
     }
 
-    private func restoredProjectSourceWarningDetails(from warnings: [String], mode: ProjectMode) -> [String] {
+    private func restoredProjectFeedback(
+        for restored: RestoredProjectSnapshot,
+        successPrefix: String,
+        warningPrefix: String
+    ) -> ActionFeedback {
+        let canResumeScan = restored.snapshot.scanCheckpoint != nil
+        let hadScanFailure = restored.snapshot.lastScanFailureMessage != nil
+
+        if !restored.warnings.isEmpty {
+            return ActionFeedback(
+                tone: .warning,
+                title: restoredProjectSourceWarningTitle(prefix: warningPrefix),
+                details: restoredProjectSourceWarningDetails(
+                    from: restored.warnings,
+                    mode: restored.snapshot.projectMode,
+                    hadScanFailure: hadScanFailure,
+                    canResumeScan: canResumeScan
+                ),
+                action: .repairProjectSources
+            )
+        }
+
+        if hadScanFailure {
+            return ActionFeedback(
+                tone: .warning,
+                title: canResumeScan
+                    ? "\(successPrefix)，可以继续上次中断的扫描。"
+                    : "\(successPrefix)，需要重新开始上次中断的扫描。",
+                details: restoredProjectScanRecoveryDetails(canResumeScan: canResumeScan)
+                    + modeWorkflowDetails(for: restored.snapshot.projectMode),
+                action: canResumeScan ? .resumeScan : .openRecommendedLanding
+            )
+        }
+
+        return ActionFeedback(
+            tone: .success,
+            title: "\(successPrefix)。",
+            details: modeWorkflowDetails(for: restored.snapshot.projectMode),
+            action: .openRecommendedLanding
+        )
+    }
+
+    private func restoredProjectSourceWarningDetails(
+        from warnings: [String],
+        mode: ProjectMode,
+        hadScanFailure: Bool,
+        canResumeScan: Bool
+    ) -> [String] {
         var details = [projectSourceAvailabilitySummary]
+        if hadScanFailure {
+            details.append(contentsOf: restoredProjectScanRecoveryDetails(canResumeScan: canResumeScan))
+        }
         details.append(contentsOf: warnings)
         details.append(contentsOf: modeWorkflowDetails(for: mode))
         return details
+    }
+
+    private func restoredProjectScanRecoveryDetails(canResumeScan: Bool) -> [String] {
+        if canResumeScan {
+            return ["上次扫描中途停下了，当前项目恢复后可以从断点继续。"]
+        }
+
+        return ["上次扫描中途停下了，但没有保留断点；来源都在线后需要重新扫描当前项目。"]
     }
 
     private func unavailableSourceTitleWhenCannotResumeScan() -> String {

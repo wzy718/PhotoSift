@@ -180,6 +180,12 @@ private extension PhotoSiftApp {
             }
             return "打开：\(project.record.title)"
         case .sourcesNeedAttention:
+            if project.hadScanFailure, project.record.hasPausedScan {
+                return "打开：\(project.record.title)（需修来源后续扫）"
+            }
+            if project.hadScanFailure {
+                return "打开：\(project.record.title)（需修来源后重扫）"
+            }
             return "打开：\(project.record.title)（需修来源）"
         case .recordError:
             return "打开：\(project.record.title)（记录异常）"
