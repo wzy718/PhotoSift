@@ -613,7 +613,7 @@ private struct RecentProjectTile: View {
             HStack(spacing: 12) {
                 recentMetric("照片单元", "\(project.record.bundleCount)")
                 recentMetric("识别文件", "\(project.record.fileCount)")
-                recentMetric("扫描状态", project.record.hasPausedScan ? "可续扫" : "已保存")
+                recentMetric("扫描状态", scanStateTitle)
             }
 
             HStack(alignment: .top, spacing: 8) {
@@ -648,7 +648,7 @@ private struct RecentProjectTile: View {
     private var statusTint: Color {
         switch project.state {
         case .ready:
-            return .green
+            return project.hadScanFailure ? .orange : .green
         case let .sourcesNeedAttention(_, offlineCount, permissionCount):
             if permissionCount > 0 {
                 return .red
@@ -660,6 +660,16 @@ private struct RecentProjectTile: View {
         case .recordError:
             return .red
         }
+    }
+
+    private var scanStateTitle: String {
+        if project.hadScanFailure, project.record.hasPausedScan {
+            return "中断后可续扫"
+        }
+        if project.hadScanFailure {
+            return "上次中断"
+        }
+        return project.record.hasPausedScan ? "可续扫" : "已保存"
     }
 
     private func recentMetric(_ title: String, _ value: String) -> some View {
@@ -914,6 +924,7 @@ private struct ProjectSourceTile: View {
             return .red
         }
     }
+
 }
 
 private struct LocalProjectTile: View {

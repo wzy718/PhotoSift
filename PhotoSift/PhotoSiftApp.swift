@@ -172,6 +172,12 @@ private extension PhotoSiftApp {
     func menuTitle(for project: RecentProjectStatus) -> String {
         switch project.state {
         case .ready:
+            if project.hadScanFailure, project.record.hasPausedScan {
+                return "打开：\(project.record.title)（中断后可续扫）"
+            }
+            if project.hadScanFailure {
+                return "打开：\(project.record.title)（上次扫描中断）"
+            }
             return "打开：\(project.record.title)"
         case .sourcesNeedAttention:
             return "打开：\(project.record.title)（需修来源）"

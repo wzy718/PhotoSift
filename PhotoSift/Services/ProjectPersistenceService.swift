@@ -164,10 +164,17 @@ struct RecentProjectStatus: Identifiable, Hashable {
     var id: UUID { record.id }
     var record: RecentProjectRecord
     var state: State
+    var hadScanFailure: Bool
 
     var statusTitle: String {
         switch state {
         case .ready:
+            if hadScanFailure, record.hasPausedScan {
+                return "中断后可续扫"
+            }
+            if hadScanFailure {
+                return "上次扫描中断"
+            }
             return record.hasPausedScan ? "可直接续扫" : "可直接打开"
         case let .sourcesNeedAttention(_, offlineCount, permissionCount):
             switch (offlineCount > 0, permissionCount > 0) {
@@ -188,6 +195,12 @@ struct RecentProjectStatus: Identifiable, Hashable {
     var statusDetail: String {
         switch state {
         case .ready:
+            if hadScanFailure, record.hasPausedScan {
+                return "上次扫描中途停下了。来源目前都可用，打开后可以从断点继续。"
+            }
+            if hadScanFailure {
+                return "上次扫描中途停下了。来源目前都可用，打开后可以重新扫描当前项目。"
+            }
             return record.hasPausedScan
                 ? "来源目前都可用，打开后可以从上次停下的位置继续。"
                 : "来源目前都可用，打开后可以直接接着整理。"
@@ -226,7 +239,7 @@ struct RecentProjectStatus: Identifiable, Hashable {
     var statusSystemImage: String {
         switch state {
         case .ready:
-            return "checkmark.circle.fill"
+            return hadScanFailure ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"
         case let .sourcesNeedAttention(_, offlineCount, permissionCount):
             switch (offlineCount > 0, permissionCount > 0) {
             case (true, true):
@@ -263,6 +276,12 @@ struct RecentProjectStatus: Identifiable, Hashable {
     var openActionTitle: String {
         switch state {
         case .ready:
+            if hadScanFailure, record.hasPausedScan {
+                return "打开并继续扫描"
+            }
+            if hadScanFailure {
+                return "打开并重新扫描"
+            }
             return "打开这个项目"
         case .sourcesNeedAttention:
             return "打开并修复来源"
@@ -444,7 +463,11 @@ struct ProjectPersistenceService {
                 let permissionCount = resolution.unavailableFolders.filter { $0.reason == .needsPermission }.count
 
                 if offlineCount == 0, permissionCount == 0 {
-                    return RecentProjectStatus(record: record, state: .ready)
+                    return RecentProjectStatus(
+                        record: record,
+                        state: .ready,
+                        hadScanFailure: snapshot.lastScanFailureMessage != nil
+                    )
                 }
 
                 return RecentProjectStatus(
@@ -453,10 +476,11 @@ struct ProjectPersistenceService {
                         availableCount: resolution.folders.count,
                         offlineCount: offlineCount,
                         permissionCount: permissionCount
-                    )
+                    ),
+                    hadScanFailure: snapshot.lastScanFailureMessage != nil
                 )
             } catch {
-                return RecentProjectStatus(record: record, state: .recordError)
+                return RecentProjectStatus(record: record, state: .recordError, hadScanFailure: false)
             }
         }
     }
