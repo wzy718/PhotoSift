@@ -9,6 +9,10 @@ struct ProjectDashboardView: View {
             VStack(alignment: .leading, spacing: 24) {
                 header
 
+                if shouldShowScanStatusSection {
+                    scanStatusSection
+                }
+
                 localProjectSection
 
                 if library.hasRecentProjects {
@@ -244,6 +248,126 @@ struct ProjectDashboardView: View {
         }
         .padding(20)
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    private var shouldShowScanStatusSection: Bool {
+        !library.currentProjectFolders.isEmpty
+            || library.visitedFileCount > 0
+            || library.importedFileCount > 0
+            || library.skippedFileCount > 0
+            || library.lastScanFailureMessage != nil
+    }
+
+    private var scanStatusSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionTitle(
+                title: "扫描状态",
+                subtitle: scanStatusSubtitle
+            )
+
+            if library.scanState.isScanning {
+                ProgressView()
+                    .controlSize(.small)
+            }
+
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12)], spacing: 12) {
+                LocalProjectTile(
+                    title: "当前状态",
+                    value: library.scanState.title,
+                    detail: scanStatusDetail,
+                    systemImage: library.scanState.iconName
+                )
+
+                LocalProjectTile(
+                    title: "已扫文件",
+                    value: "\(library.visitedFileCount)",
+                    detail: "当前已识别出 \(library.importedFileCount) 个可用文件",
+                    systemImage: "doc.text.magnifyingglass"
+                )
+
+                LocalProjectTile(
+                    title: "照片单元",
+                    value: "\(library.stats.totalBundles)",
+                    detail: library.stats.issueBundleCount > 0
+                        ? "\(library.stats.issueBundleCount) 组带提示，共 \(library.stats.issueCount) 条"
+                        : "当前还没有风险提示",
+                    systemImage: "photo.on.rectangle.angled"
+                )
+
+                LocalProjectTile(
+                    title: "跳过文件",
+                    value: "\(library.skippedFileCount)",
+                    detail: library.skippedFileSummaryText ?? "当前还没有跳过不支持文件",
+                    systemImage: "exclamationmark.circle"
+                )
+            }
+
+            if let scanFailureMessage = library.lastScanFailureMessage,
+               case .failed = library.scanState {
+                Label("上次扫描中途停下了：\(scanFailureMessage)", systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+            }
+
+            HStack(spacing: 10) {
+                if library.canRescanCurrentProject {
+                    Button(library.scanActionTitle) {
+                        library.rescanCurrentProject()
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+
+                if library.canPauseScan {
+                    Button("暂停扫描") {
+                        library.pauseScan()
+                    }
+                    .buttonStyle(.bordered)
+                }
+
+                if library.canCancelScan {
+                    Button("取消扫描") {
+                        library.cancelScan()
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+        }
+        .padding(20)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    private var scanStatusSubtitle: String {
+        if library.scanState.isScanning {
+            return "扫描过程中也可以先开始看图和做标记。"
+        }
+
+        if library.hasPausedScan {
+            return "当前项目还保留着断点，可以直接从上次停下的位置往后接着扫。"
+        }
+
+        if library.lastScanFailureMessage != nil {
+            return "上次扫描没有完整跑完，修好来源后可以继续或重扫。"
+        }
+
+        return "这里会集中显示当前项目的扫描进度、识别结果和跳过情况。"
+    }
+
+    private var scanStatusDetail: String {
+        if library.scanState.isScanning, let currentScanningFolderName = library.currentScanningFolderName {
+            return "当前正在处理 \(currentScanningFolderName)"
+        }
+
+        if library.hasPausedScan {
+            return "可以直接点“继续扫描”，从上次停下的位置往后接着扫。"
+        }
+
+        if library.lastScanFailureMessage != nil {
+            return "这次扫描中途出过问题，建议先看下面的提示再决定继续还是重扫。"
+        }
+
+        return library.currentProjectFolders.isEmpty
+            ? "导入文件夹后，这里会持续显示扫描进度。"
+            : "当前这批来源已经扫完，后面可以继续整理或重新扫描。"
     }
 
     private var recentProjectsSection: some View {
