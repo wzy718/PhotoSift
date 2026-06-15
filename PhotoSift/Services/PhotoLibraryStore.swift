@@ -1191,7 +1191,9 @@ final class PhotoLibraryStore {
         currentScanTask.cancel()
         self.currentScanTask = nil
 
+        activeScanCheckpoint = nil
         currentScanningFolderName = nil
+        lastScanFailureMessage = nil
         scanState = bundles.isEmpty ? .idle : .completed("已取消扫描，当前结果还保留着")
         persistCurrentProject()
         actionFeedback = ActionFeedback(
