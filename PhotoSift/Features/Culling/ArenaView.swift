@@ -127,6 +127,12 @@ struct ArenaView: View {
             }
         }
         .navigationTitle("擂台")
+        .onAppear {
+            library.setArenaActive(true)
+        }
+        .onDisappear {
+            library.setArenaActive(false)
+        }
         .task(id: library.arenaNavigationRequestID) {
             syncArenaTarget()
         }
@@ -169,6 +175,9 @@ struct ArenaView: View {
                     Text(usesManualComparePair ? "手动对比" : "快速比较")
                         .font(.title2.weight(.semibold))
                     Text(usesManualComparePair ? "这两张是你手动加入对比的，适合跨组复核或细看取舍。" : "从同一瞬间里先选出更值得保留的一张。")
+                        .foregroundStyle(.secondary)
+                    Text("方向键或 A / D 直接选左右；P / X / 数字键仍会作用到当前高亮的这张。")
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                     Text(contextSummary)
                         .font(.callout)
@@ -286,6 +295,10 @@ struct ArenaView: View {
         .padding(28)
         .task(id: arenaSyncToken) {
             syncSelection(for: group)
+            library.updateArenaDisplayedPair(group.map(\.id))
+        }
+        .task(id: library.arenaWinnerRequestID) {
+            handleRequestedArenaChoice(leftID: left.id, rightID: right.id)
         }
     }
 
@@ -363,6 +376,19 @@ struct ArenaView: View {
         library.updateDecision(for: loserID, decision: .reject)
         library.selectBundle(winnerID)
         advanceAfterDecision()
+    }
+
+    private func handleRequestedArenaChoice(leftID: PhotoBundle.ID, rightID: PhotoBundle.ID) {
+        guard let requestedIndex = library.consumeArenaDisplayedBundleChoice() else { return }
+
+        switch requestedIndex {
+        case 0:
+            chooseWinner(winnerID: leftID, loserID: rightID)
+        case 1:
+            chooseWinner(winnerID: rightID, loserID: leftID)
+        default:
+            return
+        }
     }
 
     private func advanceAfterDecision() {

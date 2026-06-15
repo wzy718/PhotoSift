@@ -84,16 +84,24 @@ struct PhotoSiftApp: App {
 
                 Divider()
 
-                Button("上一张") {
-                    library.selectPreviousBundle()
+                Button(library.canChooseArenaDisplayedPair ? "擂台选左图" : "上一张") {
+                    if library.canChooseArenaDisplayedPair {
+                        library.requestArenaDisplayedBundleChoice(at: 0)
+                    } else {
+                        library.selectPreviousBundle()
+                    }
                 }
-                .disabled(!library.canSelectPreviousBundle)
+                .disabled(library.canChooseArenaDisplayedPair ? false : !library.canSelectPreviousBundle)
                 .keyboardShortcut(.leftArrow, modifiers: [])
 
-                Button("下一张") {
-                    library.selectNextBundle()
+                Button(library.canChooseArenaDisplayedPair ? "擂台选右图" : "下一张") {
+                    if library.canChooseArenaDisplayedPair {
+                        library.requestArenaDisplayedBundleChoice(at: 1)
+                    } else {
+                        library.selectNextBundle()
+                    }
                 }
-                .disabled(!library.canSelectNextBundle)
+                .disabled(library.canChooseArenaDisplayedPair ? false : !library.canSelectNextBundle)
                 .keyboardShortcut(.rightArrow, modifiers: [])
 
                 Divider()

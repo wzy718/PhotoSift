@@ -269,6 +269,10 @@ final class PhotoLibraryStore {
     var arenaTargetGroupKey: String?
     var arenaPreferredBundleID: PhotoBundle.ID?
     var arenaNavigationRequestID: UUID?
+    var isArenaActive: Bool
+    var arenaDisplayedBundleIDs: [PhotoBundle.ID]
+    var arenaWinnerRequestID: UUID?
+    var arenaRequestedWinnerIndex: Int?
     var requestedTab: AppTab?
     var tabNavigationRequestID: UUID?
     var pendingGroupMergeSourceID: PhotoBundle.ID?
@@ -330,6 +334,10 @@ final class PhotoLibraryStore {
         self.arenaTargetGroupKey = nil
         self.arenaPreferredBundleID = nil
         self.arenaNavigationRequestID = nil
+        self.isArenaActive = false
+        self.arenaDisplayedBundleIDs = []
+        self.arenaWinnerRequestID = nil
+        self.arenaRequestedWinnerIndex = nil
         self.requestedTab = nil
         self.tabNavigationRequestID = nil
         self.pendingGroupMergeSourceID = nil
@@ -724,6 +732,10 @@ final class PhotoLibraryStore {
         hasComparableMomentGroups || compareSelectionBundles.count == 2
     }
 
+    var canChooseArenaDisplayedPair: Bool {
+        isArenaActive && arenaDisplayedBundleIDs.count == 2
+    }
+
     var recommendedLandingTab: AppTab {
         switch projectMode {
         case .travel:
@@ -1046,6 +1058,10 @@ final class PhotoLibraryStore {
         arenaTargetGroupKey = nil
         arenaPreferredBundleID = nil
         arenaNavigationRequestID = nil
+        isArenaActive = false
+        arenaDisplayedBundleIDs = []
+        arenaWinnerRequestID = nil
+        arenaRequestedWinnerIndex = nil
         requestedTab = nil
         tabNavigationRequestID = nil
         pendingGroupMergeSourceID = nil
@@ -1306,6 +1322,32 @@ final class PhotoLibraryStore {
         arenaPreferredBundleID = bundleID
         arenaNavigationRequestID = UUID()
         selectBundle(bundleID)
+    }
+
+    func setArenaActive(_ isActive: Bool) {
+        isArenaActive = isActive
+
+        if !isActive {
+            arenaDisplayedBundleIDs = []
+        }
+    }
+
+    func updateArenaDisplayedPair(_ bundleIDs: [PhotoBundle.ID]) {
+        arenaDisplayedBundleIDs = bundleIDs
+    }
+
+    func requestArenaDisplayedBundleChoice(at index: Int) {
+        guard canChooseArenaDisplayedPair else { return }
+        guard arenaDisplayedBundleIDs.indices.contains(index) else { return }
+        arenaRequestedWinnerIndex = index
+        arenaWinnerRequestID = UUID()
+    }
+
+    func consumeArenaDisplayedBundleChoice() -> Int? {
+        let requestedIndex = arenaRequestedWinnerIndex
+        arenaRequestedWinnerIndex = nil
+        arenaWinnerRequestID = nil
+        return requestedIndex
     }
 
     func navigateToTab(_ tab: AppTab) {
@@ -2086,6 +2128,10 @@ final class PhotoLibraryStore {
         arenaTargetGroupKey = nil
         arenaPreferredBundleID = nil
         arenaNavigationRequestID = nil
+        isArenaActive = false
+        arenaDisplayedBundleIDs = []
+        arenaWinnerRequestID = nil
+        arenaRequestedWinnerIndex = nil
         requestedTab = nil
         tabNavigationRequestID = nil
         pendingGroupMergeSourceID = nil
@@ -2135,6 +2181,10 @@ final class PhotoLibraryStore {
         arenaTargetGroupKey = nil
         arenaPreferredBundleID = nil
         arenaNavigationRequestID = nil
+        isArenaActive = false
+        arenaDisplayedBundleIDs = []
+        arenaWinnerRequestID = nil
+        arenaRequestedWinnerIndex = nil
         requestedTab = nil
         tabNavigationRequestID = nil
         pendingGroupMergeSourceID = nil
