@@ -400,6 +400,10 @@ final class PhotoLibraryStore {
         trashService.makePlan(for: rejectedBundles.map(filteredBundle), policy: rawDeletionPolicy)
     }
 
+    func trashPlan(for policy: RawDeletionPolicy) -> TrashPlan {
+        trashService.makePlan(for: rejectedBundles.map(filteredBundle), policy: policy)
+    }
+
     var rejectedBundles: [PhotoBundle] {
         bundles.filter { $0.decision == .reject }
     }

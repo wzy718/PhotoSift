@@ -309,26 +309,30 @@ struct ReviewTrashView: View {
             Text(library.projectMode == .travel ? "当前更适合的删除策略" : "当前更稳妥的删除策略")
                 .font(.headline)
 
-            Text(library.recommendedRawDeletionPolicy.detail)
+            Text("这里直接对比 4 种删图方式。先看会不会联动 RAW/XMP，再决定这次用哪一条。")
                 .font(.callout)
                 .foregroundStyle(.secondary)
 
-            HStack(spacing: 10) {
-                Button("使用推荐策略：\(library.recommendedRawDeletionPolicy.title)") {
-                    library.updateRawDeletionPolicy(library.recommendedRawDeletionPolicy)
-                }
-                .buttonStyle(.bordered)
-                .disabled(library.rawDeletionPolicy == library.recommendedRawDeletionPolicy)
-
-                if library.projectMode == .photographer {
-                    Button("去导出结果") {
-                        library.presentExportSheet()
-                    }
-                    .buttonStyle(.bordered)
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(RawDeletionPolicy.allCases) { policy in
+                    TrashPolicyOptionCard(
+                        policy: policy,
+                        plan: library.trashPlan(for: policy),
+                        isCurrent: library.rawDeletionPolicy == policy,
+                        isRecommended: library.recommendedRawDeletionPolicy == policy,
+                        onSelect: { library.updateRawDeletionPolicy(policy) }
+                    )
                 }
             }
 
-            Text("当前策略：\(library.rawDeletionPolicy.title)")
+            if library.projectMode == .photographer {
+                Button("去导出结果") {
+                    library.presentExportSheet()
+                }
+                .buttonStyle(.bordered)
+            }
+
+            Text("当前策略：\(library.rawDeletionPolicy.title) · \(library.rawDeletionPolicy.detail)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -367,6 +371,108 @@ struct ReviewTrashView: View {
     private func sourceFolderName(for bundle: PhotoBundle) -> String {
         let baseURL = bundle.previewURL ?? bundle.files.first?.url
         return baseURL?.deletingLastPathComponent().lastPathComponent ?? "未知来源"
+    }
+}
+
+private struct TrashPolicyOptionCard: View {
+    let policy: RawDeletionPolicy
+    let plan: TrashPlan
+    let isCurrent: Bool
+    let isRecommended: Bool
+    let onSelect: () -> Void
+
+    private var bytesTitle: String {
+        ByteCountFormatter.string(fromByteCount: plan.totalBytesToTrash, countStyle: .file)
+    }
+
+    private var borderColor: Color {
+        isCurrent ? Color.accentColor.opacity(0.55) : Color(nsColor: .separatorColor).opacity(0.4)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text(policy.title)
+                            .font(.callout.weight(.semibold))
+
+                        if isCurrent {
+                            PolicyBadge(title: "当前", tint: .accentColor)
+                        }
+
+                        if isRecommended {
+                            PolicyBadge(title: "推荐", tint: .green)
+                        }
+                    }
+
+                    Text(policy.detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                if isCurrent {
+                    Text("正在使用")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                } else {
+                    Button("改用这条") {
+                        onSelect()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            }
+
+            HStack(spacing: 12) {
+                policyMetric("显示图", "\(plan.displayCountToTrash)")
+                policyMetric("RAW", "\(plan.rawCountToTrash)")
+                policyMetric("XMP", "\(plan.sidecarCountToTrash)")
+                policyMetric("会保留 RAW", "\(plan.protectedRawCount)")
+                policyMetric("预计体积", bytesTitle)
+            }
+
+            Text(plan.hasDeletableFiles
+                ? "按这条策略，这次会移入 \(plan.fileCountToTrash) 个文件。"
+                : "按这条策略，这次不会移入任何文件。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(borderColor, lineWidth: isCurrent ? 2 : 1)
+        }
+    }
+
+    private func policyMetric(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct PolicyBadge: View {
+    let title: String
+    let tint: Color
+
+    var body: some View {
+        Text(title)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(tint)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(tint.opacity(0.12), in: Capsule())
     }
 }
 
