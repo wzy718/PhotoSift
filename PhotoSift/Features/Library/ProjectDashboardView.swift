@@ -40,6 +40,7 @@ struct ProjectDashboardView: View {
                                 ? "可以直接继续扫描 \(library.currentProjectSummary)，会从上次停下的位置往后接着扫。"
                                 : "可以直接重新扫描 \(library.currentProjectSummary)，也可以重新导入别的文件夹。"),
                         actionTitle: library.currentProjectFolders.isEmpty ? importActionTitle : library.scanActionTitle,
+                        actionSystemImage: library.currentProjectFolders.isEmpty ? "folder.badge.plus" : "arrow.clockwise",
                         action: library.currentProjectFolders.isEmpty ? library.presentFolderImporter : library.rescanCurrentProject
                     )
                     .frame(minHeight: 420)

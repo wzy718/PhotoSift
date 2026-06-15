@@ -9,14 +9,79 @@ struct MomentGroupsView: View {
             .sorted(by: sortGroups(lhs:rhs:))
     }
 
+    private var emptyStateTitle: String {
+        if !library.hasActiveProject {
+            return "还没有可折叠的相似组"
+        }
+
+        if library.bundles.isEmpty {
+            return "继续扫描后再来看相似组"
+        }
+
+        return "这批照片里还没有形成相似组"
+    }
+
+    private var emptyStateMessage: String {
+        if !library.hasActiveProject {
+            return "导入连拍或同角度照片后，这里会把它们放在同一组里。"
+        }
+
+        if library.bundles.isEmpty {
+            return "当前项目来源已经记住了。把照片继续扫出来后，这里才会把连拍和同角度内容折叠起来。"
+        }
+
+        return library.projectMode == .travel
+            ? "当前更适合先回时间线按天粗看，遇到重复或连拍时再回来集中处理。"
+            : "当前还没有两张以上的相似候选。可以先去时间线逐张看，或者手动把两张照片加入对比。"
+    }
+
+    private var emptyStateActionTitle: String {
+        if !library.hasActiveProject {
+            return "导入照片"
+        }
+
+        if library.bundles.isEmpty {
+            return library.scanActionTitle
+        }
+
+        return "打开时间线"
+    }
+
+    private var emptyStateActionSystemImage: String {
+        if !library.hasActiveProject {
+            return "folder.badge.plus"
+        }
+
+        if library.bundles.isEmpty {
+            return "arrow.clockwise"
+        }
+
+        return AppTab.timeline.systemImage
+    }
+
+    private func emptyStateAction() {
+        if !library.hasActiveProject {
+            library.presentFolderImporter()
+            return
+        }
+
+        if library.bundles.isEmpty {
+            library.rescanCurrentProject()
+            return
+        }
+
+        library.navigateToTab(.timeline)
+    }
+
     var body: some View {
         Group {
             if groups.isEmpty {
                 EmptyLibraryView(
-                    title: "还没有可折叠的相似组",
-                    message: "导入连拍或同角度照片后，这里会把它们放在同一组里。",
-                    actionTitle: "导入照片",
-                    action: library.presentFolderImporter
+                    title: emptyStateTitle,
+                    message: emptyStateMessage,
+                    actionTitle: emptyStateActionTitle,
+                    actionSystemImage: emptyStateActionSystemImage,
+                    action: emptyStateAction
                 )
             } else {
                 ScrollView {

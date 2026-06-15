@@ -13,10 +13,13 @@ struct TimelineView: View {
         Group {
             if library.bundles.isEmpty {
                 EmptyLibraryView(
-                    title: "还没有照片",
-                    message: "导入文件夹后，这里会按日期、时间段和设备把照片排开。",
-                    actionTitle: "导入照片",
-                    action: library.presentFolderImporter
+                    title: library.hasActiveProject ? "继续扫描后就能看时间线" : "还没有照片",
+                    message: library.hasActiveProject
+                        ? "当前项目来源已经记住了。把照片继续扫出来后，这里会按日期、时间段和设备排开。"
+                        : "导入文件夹后，这里会按日期、时间段和设备把照片排开。",
+                    actionTitle: library.hasActiveProject ? library.scanActionTitle : "导入照片",
+                    actionSystemImage: library.hasActiveProject ? "arrow.clockwise" : "folder.badge.plus",
+                    action: library.hasActiveProject ? library.rescanCurrentProject : library.presentFolderImporter
                 )
             } else {
                 ScrollView {

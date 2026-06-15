@@ -7,6 +7,7 @@ struct EmptyLibraryView: View {
     let title: String
     let message: String
     let actionTitle: String
+    var actionSystemImage: String = "folder.badge.plus"
     let action: () -> Void
 
     var body: some View {
@@ -26,7 +27,7 @@ struct EmptyLibraryView: View {
             }
 
             Button(action: action) {
-                Label(actionTitle, systemImage: "folder.badge.plus")
+                Label(actionTitle, systemImage: actionSystemImage)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)

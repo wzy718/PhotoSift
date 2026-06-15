@@ -50,16 +50,79 @@ struct ArenaView: View {
         return "auto|\(groupIndex)|\(pairIndex)|\(automaticGroups.count)"
     }
 
+    private var emptyStateTitle: String {
+        if !library.hasActiveProject {
+            return "还没有可对比的照片"
+        }
+
+        if library.bundles.isEmpty {
+            return "继续扫描后再来擂台"
+        }
+
+        return "当前还没有成对候选"
+    }
+
+    private var emptyStateMessage: String {
+        if !library.hasActiveProject {
+            return "同一瞬间里至少需要两张照片，才能进入左右对比。"
+        }
+
+        if library.bundles.isEmpty {
+            return "当前项目来源已经记住了。先把照片继续扫出来，擂台才有内容可比。"
+        }
+
+        return "先去时间线挑两张照片加入对比，或者先在同一瞬间里形成一组候选，再回来左右对比。"
+    }
+
+    private var emptyStateActionTitle: String {
+        if !library.hasActiveProject {
+            return "导入照片"
+        }
+
+        if library.bundles.isEmpty {
+            return library.scanActionTitle
+        }
+
+        return "打开时间线"
+    }
+
+    private var emptyStateActionSystemImage: String {
+        if !library.hasActiveProject {
+            return "folder.badge.plus"
+        }
+
+        if library.bundles.isEmpty {
+            return "arrow.clockwise"
+        }
+
+        return AppTab.timeline.systemImage
+    }
+
+    private func emptyStateAction() {
+        if !library.hasActiveProject {
+            library.presentFolderImporter()
+            return
+        }
+
+        if library.bundles.isEmpty {
+            library.rescanCurrentProject()
+            return
+        }
+
+        library.navigateToTab(.timeline)
+    }
+
     var body: some View {
         Group {
             if let pair = activePair, pair.count >= 2 {
                 arena(for: pair)
             } else {
                 EmptyLibraryView(
-                    title: "还没有可对比的照片",
-                    message: "同一瞬间里至少需要两张照片，才能进入左右对比。",
-                    actionTitle: "导入照片",
-                    action: library.presentFolderImporter
+                    title: emptyStateTitle,
+                    message: emptyStateMessage,
+                    actionTitle: emptyStateActionTitle,
+                    actionSystemImage: emptyStateActionSystemImage,
+                    action: emptyStateAction
                 )
             }
         }

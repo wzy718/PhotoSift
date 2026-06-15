@@ -87,6 +87,70 @@ struct ReviewTrashView: View {
         library.lastTrashOperation?.items.prefix(6) ?? []
     }
 
+    private var emptyStateTitle: String {
+        if !library.hasActiveProject {
+            return "删除篮是空的"
+        }
+
+        if library.bundles.isEmpty {
+            return library.hasPausedScan ? "继续扫描后再回来核对" : "重新扫描后再回来核对"
+        }
+
+        return "删除篮还是空的"
+    }
+
+    private var emptyStateMessage: String {
+        if !library.hasActiveProject {
+            return "先把不要的照片标记成拒绝，再回来核对会影响哪些文件。"
+        }
+
+        if library.bundles.isEmpty {
+            return "当前项目来源已经记住了。先把照片扫出来，这里才会列出会联动的 RAW、XMP 和视频。"
+        }
+
+        return library.projectMode == .travel
+            ? "先去时间线把明显不要的内容标成拒绝，再回来统一核对会影响哪些文件。"
+            : "先去同一瞬间或时间线挑一轮，把不要的照片标成拒绝，再回来统一核对。"
+    }
+
+    private var emptyStateActionTitle: String {
+        if !library.hasActiveProject {
+            return "去导入照片"
+        }
+
+        if library.bundles.isEmpty {
+            return library.scanActionTitle
+        }
+
+        return library.projectMode == .travel ? "去时间线筛一轮" : "去同一瞬间挑一轮"
+    }
+
+    private var emptyStateActionSystemImage: String {
+        if !library.hasActiveProject {
+            return "folder.badge.plus"
+        }
+
+        if library.bundles.isEmpty {
+            return "arrow.clockwise"
+        }
+
+        return library.recommendedLandingTab.systemImage
+    }
+
+    private func emptyStateAction() {
+        if !library.hasActiveProject {
+            library.presentFolderImporter()
+            return
+        }
+
+        if library.bundles.isEmpty {
+            library.rescanCurrentProject()
+            return
+        }
+
+        library.openRecommendedLandingTab()
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
@@ -106,10 +170,11 @@ struct ReviewTrashView: View {
 
                 if library.rejectedBundles.isEmpty {
                     EmptyLibraryView(
-                        title: "删除篮是空的",
-                        message: "先把不要的照片标记成拒绝，再回来核对会影响哪些文件。",
-                        actionTitle: "去导入照片",
-                        action: library.presentFolderImporter
+                        title: emptyStateTitle,
+                        message: emptyStateMessage,
+                        actionTitle: emptyStateActionTitle,
+                        actionSystemImage: emptyStateActionSystemImage,
+                        action: emptyStateAction
                     )
                     .frame(minHeight: 420)
                 } else {
