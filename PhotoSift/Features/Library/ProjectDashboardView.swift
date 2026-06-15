@@ -732,6 +732,15 @@ private struct RecentExportCard: View {
                 exportMetric("复制文件", request.target.usesFileCopy ? "\(result.copiedFileCount)" : "清单模式")
             }
 
+            if request.target.usesFileCopy {
+                HStack(spacing: 12) {
+                    exportMetric("显示图", "\(result.displayCopiedFileCount)")
+                    exportMetric("RAW", "\(result.rawCopiedFileCount)")
+                    exportMetric("XMP", "\(result.sidecarCopiedFileCount)")
+                    exportMetric("视频", "\(result.videoCopiedFileCount)")
+                }
+            }
+
             if !result.failures.isEmpty {
                 Text("有 \(result.failures.count) 个文件没处理成功，打开导出位置后可以先看已经成功的部分。")
                     .font(.caption)

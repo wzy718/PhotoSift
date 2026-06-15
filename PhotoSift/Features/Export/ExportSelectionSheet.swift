@@ -281,6 +281,13 @@ private struct ExportResultCard: View {
 
             if request.target.usesFileCopy {
                 LabeledContent("已复制文件", value: "\(result.copiedFileCount)")
+
+                HStack(spacing: 12) {
+                    exportMetric("显示图", "\(result.displayCopiedFileCount)")
+                    exportMetric("RAW", "\(result.rawCopiedFileCount)")
+                    exportMetric("XMP", "\(result.sidecarCopiedFileCount)")
+                    exportMetric("视频", "\(result.videoCopiedFileCount)")
+                }
             }
 
             LabeledContent("导出位置", value: result.exportFolderURL.path)
@@ -302,6 +309,16 @@ private struct ExportResultCard: View {
         .overlay {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .stroke((result.failures.isEmpty ? Color.green : Color.orange).opacity(0.18), lineWidth: 1)
+        }
+    }
+
+    private func exportMetric(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.callout.weight(.semibold))
         }
     }
 }

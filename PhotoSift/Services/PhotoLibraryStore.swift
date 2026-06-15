@@ -2743,6 +2743,7 @@ final class PhotoLibraryStore {
 
             if request.target.usesFileCopy {
                 details.append("一共复制了 \(result.copiedFileCount) 个关联文件。")
+                details.append("其中显示图 \(result.displayCopiedFileCount) 个，RAW \(result.rawCopiedFileCount) 个，XMP \(result.sidecarCopiedFileCount) 个，视频 \(result.videoCopiedFileCount) 个。")
             } else {
                 details.append("导出清单已经写好，随时可以交给后期或留档。")
             }

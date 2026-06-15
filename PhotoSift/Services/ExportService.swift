@@ -141,7 +141,58 @@ struct ExportResult: Codable {
     var manifestFileURL: URL
     var exportedBundleCount: Int
     var copiedFileCount: Int
+    var displayCopiedFileCount: Int
+    var rawCopiedFileCount: Int
+    var sidecarCopiedFileCount: Int
+    var videoCopiedFileCount: Int
     var failures: [ExportFailure]
+
+    init(
+        exportFolderURL: URL,
+        manifestFileURL: URL,
+        exportedBundleCount: Int,
+        copiedFileCount: Int,
+        displayCopiedFileCount: Int = 0,
+        rawCopiedFileCount: Int = 0,
+        sidecarCopiedFileCount: Int = 0,
+        videoCopiedFileCount: Int = 0,
+        failures: [ExportFailure]
+    ) {
+        self.exportFolderURL = exportFolderURL
+        self.manifestFileURL = manifestFileURL
+        self.exportedBundleCount = exportedBundleCount
+        self.copiedFileCount = copiedFileCount
+        self.displayCopiedFileCount = displayCopiedFileCount
+        self.rawCopiedFileCount = rawCopiedFileCount
+        self.sidecarCopiedFileCount = sidecarCopiedFileCount
+        self.videoCopiedFileCount = videoCopiedFileCount
+        self.failures = failures
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case exportFolderURL
+        case manifestFileURL
+        case exportedBundleCount
+        case copiedFileCount
+        case displayCopiedFileCount
+        case rawCopiedFileCount
+        case sidecarCopiedFileCount
+        case videoCopiedFileCount
+        case failures
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        exportFolderURL = try container.decode(URL.self, forKey: .exportFolderURL)
+        manifestFileURL = try container.decode(URL.self, forKey: .manifestFileURL)
+        exportedBundleCount = try container.decodeIfPresent(Int.self, forKey: .exportedBundleCount) ?? 0
+        copiedFileCount = try container.decodeIfPresent(Int.self, forKey: .copiedFileCount) ?? 0
+        displayCopiedFileCount = try container.decodeIfPresent(Int.self, forKey: .displayCopiedFileCount) ?? 0
+        rawCopiedFileCount = try container.decodeIfPresent(Int.self, forKey: .rawCopiedFileCount) ?? 0
+        sidecarCopiedFileCount = try container.decodeIfPresent(Int.self, forKey: .sidecarCopiedFileCount) ?? 0
+        videoCopiedFileCount = try container.decodeIfPresent(Int.self, forKey: .videoCopiedFileCount) ?? 0
+        failures = try container.decodeIfPresent([ExportFailure].self, forKey: .failures) ?? []
+    }
 }
 
 enum ExportRunOutcome {
@@ -169,6 +220,10 @@ struct ExportService {
         try writeManifest(for: bundles, target: request.target, to: manifestFileURL)
 
         var copiedFileCount = 0
+        var displayCopiedFileCount = 0
+        var rawCopiedFileCount = 0
+        var sidecarCopiedFileCount = 0
+        var videoCopiedFileCount = 0
         var failures: [ExportFailure] = []
 
         if request.target.usesFileCopy {
@@ -207,6 +262,17 @@ struct ExportService {
                         let availableURL = availableFileURL(for: targetURL)
                         try fileManager.copyItem(at: file.url, to: availableURL)
                         copiedFileCount += 1
+
+                        switch file.kind {
+                        case .display:
+                            displayCopiedFileCount += 1
+                        case .raw:
+                            rawCopiedFileCount += 1
+                        case .sidecar:
+                            sidecarCopiedFileCount += 1
+                        case .video:
+                            videoCopiedFileCount += 1
+                        }
                     } catch {
                         failures.append(
                             ExportFailure(
@@ -225,6 +291,10 @@ struct ExportService {
             manifestFileURL: manifestFileURL,
             exportedBundleCount: bundles.count,
             copiedFileCount: copiedFileCount,
+            displayCopiedFileCount: displayCopiedFileCount,
+            rawCopiedFileCount: rawCopiedFileCount,
+            sidecarCopiedFileCount: sidecarCopiedFileCount,
+            videoCopiedFileCount: videoCopiedFileCount,
             failures: failures
         )
     }
