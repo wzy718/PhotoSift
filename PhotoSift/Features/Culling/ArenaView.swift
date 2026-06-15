@@ -437,6 +437,10 @@ private struct ArenaCandidateView: View {
         library.compareSelectionIndex(for: bundle.id)
     }
 
+    private var colorLabelMenuTitle: String {
+        bundle.colorLabel.map { "颜色标签：\($0.title)" } ?? "颜色标签"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -532,6 +536,22 @@ private struct ArenaCandidateView: View {
 
             Button(bundle.isLocked ? "取消锁定" : "锁定保护") {
                 library.toggleLock(for: bundle.id)
+            }
+
+            Menu(colorLabelMenuTitle) {
+                ForEach(PhotoColorLabel.allCases) { colorLabel in
+                    Button(colorLabel.title) {
+                        library.updateColorLabel(for: bundle.id, colorLabel: colorLabel)
+                    }
+                }
+
+                if bundle.colorLabel != nil {
+                    Divider()
+
+                    Button("清除颜色标签") {
+                        library.updateColorLabel(for: bundle.id, colorLabel: nil)
+                    }
+                }
             }
 
             if !displayedIssues.isEmpty || !dismissedIssueKinds.isEmpty {
