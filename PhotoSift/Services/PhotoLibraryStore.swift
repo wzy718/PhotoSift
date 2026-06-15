@@ -992,9 +992,13 @@ final class PhotoLibraryStore {
         selectedBundleID = nil
         previewBundleID = nil
         compareSelectionIDs = []
+        arenaTargetGroupKey = nil
+        arenaPreferredBundleID = nil
+        arenaNavigationRequestID = nil
         requestedTab = nil
         tabNavigationRequestID = nil
         pendingGroupMergeSourceID = nil
+        isExportSheetPresented = false
         skippedFileCount = 0
         skippedFileTypeCounts = [:]
         visitedFileCount = 0
@@ -1009,6 +1013,8 @@ final class PhotoLibraryStore {
         lastExportFolderURL = nil
         lastExportRequest = nil
         lastExportResult = nil
+        bundleCullingUndoStack = []
+        lastError = nil
 
         let combinedWarnings = additionalWarnings + bookmarkResult.warnings
 
