@@ -2130,12 +2130,18 @@ final class PhotoLibraryStore {
         lastExportResult = restored.snapshot.lastExportResult
         lastExportFolderURL = restored.snapshot.lastExportResult?.exportFolderURL
         latestLoggedTrashOperation = trashService.latestLoggedOperation(for: restored.snapshot.projectID)
+        lastScanFailureMessage = restored.snapshot.lastScanFailureMessage
         lastTrashFailureSnapshot = restored.snapshot.lastTrashFailureSnapshot
-        scanState = activeScanCheckpoint == nil ? .completed(restoredTitle) : .paused("\(restoredTitle)，可继续扫描")
+        if lastScanFailureMessage != nil {
+            scanState = activeScanCheckpoint == nil
+                ? .failed("上次扫描中断")
+                : .failed("上次扫描中断，可继续扫描")
+        } else {
+            scanState = activeScanCheckpoint == nil ? .completed(restoredTitle) : .paused("\(restoredTitle)，可继续扫描")
+        }
         ensureValidSelection()
         bundleCullingUndoStack = []
         lastProjectPersistenceError = nil
-        lastScanFailureMessage = nil
         lastTrashOperation = nil
         actionFeedback = nil
 
@@ -2225,6 +2231,7 @@ final class PhotoLibraryStore {
             savesTrashLog: savesTrashLog,
             enabledIssueKinds: Array(enabledIssueKinds).sorted { $0.rawValue < $1.rawValue },
             scanCheckpoint: activeScanCheckpoint,
+            lastScanFailureMessage: lastScanFailureMessage,
             lastTrashFailureSnapshot: lastTrashFailureSnapshot,
             lastExportRequest: lastExportRequest,
             lastExportResult: lastExportResult,
