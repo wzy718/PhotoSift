@@ -131,6 +131,13 @@ struct ProjectDashboardView: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
+
+                if let scanFailureMessage = library.lastScanFailureMessage,
+                   case .failed = library.scanState {
+                    Label("上次扫描中途停下了：\(scanFailureMessage)", systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                }
             }
 
             Spacer()
@@ -307,8 +314,8 @@ struct ProjectDashboardView: View {
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
 
-            if let lastError = library.lastError {
-                Label("本地项目记录这次没写成功：\(lastError)", systemImage: "exclamationmark.triangle.fill")
+            if let persistenceError = library.lastProjectPersistenceError {
+                Label("本地项目记录这次没写成功：\(persistenceError)", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
                     .foregroundStyle(.orange)
             }

@@ -297,7 +297,8 @@ final class PhotoLibraryStore {
     var lastExportRequest: ExportRequest?
     var lastExportResult: ExportResult?
     var actionFeedback: ActionFeedback?
-    var lastError: String?
+    var lastProjectPersistenceError: String?
+    var lastScanFailureMessage: String?
 
     init(
         scanner: FileScanService = FileScanService(),
@@ -364,7 +365,8 @@ final class PhotoLibraryStore {
         self.lastExportRequest = nil
         self.lastExportResult = nil
         self.actionFeedback = nil
-        self.lastError = nil
+        self.lastProjectPersistenceError = nil
+        self.lastScanFailureMessage = nil
     }
 
     var stats: LibraryStats {
@@ -1047,7 +1049,7 @@ final class PhotoLibraryStore {
         lastExportRequest = nil
         lastExportResult = nil
         bundleCullingUndoStack = []
-        lastError = nil
+        lastScanFailureMessage = nil
 
         let combinedWarnings = additionalWarnings + bookmarkResult.warnings
 
@@ -1936,7 +1938,7 @@ final class PhotoLibraryStore {
             importedFileCount: resumeState?.existingFiles.count ?? 0,
             skippedFileTypeCounts: resumeState?.checkpoint.skippedFileTypeCounts ?? [:]
         )
-        lastError = nil
+        lastScanFailureMessage = nil
         persistCurrentProject()
 
         let sessionID = UUID()
@@ -2006,10 +2008,22 @@ final class PhotoLibraryStore {
             } catch {
                 guard activeScanSessionID == sessionID else { return }
 
-                lastError = error.localizedDescription
+                lastScanFailureMessage = error.localizedDescription
                 currentScanningFolderName = nil
                 pendingScanTermination = nil
                 scanState = .failed("扫描失败")
+                persistCurrentProject()
+                actionFeedback = ActionFeedback(
+                    tone: .warning,
+                    title: "扫描中途停下了。",
+                    details: [
+                        error.localizedDescription,
+                        activeScanCheckpoint == nil
+                            ? "可以重新扫描当前项目。"
+                            : "当前进度已经保留，可以稍后继续扫描当前项目。"
+                    ],
+                    action: .resumeScan
+                )
             }
         }
     }
@@ -2073,7 +2087,8 @@ final class PhotoLibraryStore {
         lastExportFolderURL = nil
         lastExportRequest = nil
         lastExportResult = nil
-        lastError = nil
+        lastProjectPersistenceError = nil
+        lastScanFailureMessage = nil
         releaseFolderAccess()
         latestLoggedTrashOperation = nil
     }
@@ -2117,7 +2132,8 @@ final class PhotoLibraryStore {
         scanState = activeScanCheckpoint == nil ? .completed(restoredTitle) : .paused("\(restoredTitle)，可继续扫描")
         ensureValidSelection()
         bundleCullingUndoStack = []
-        lastError = nil
+        lastProjectPersistenceError = nil
+        lastScanFailureMessage = nil
         lastTrashOperation = nil
         actionFeedback = nil
 
@@ -2218,9 +2234,9 @@ final class PhotoLibraryStore {
         do {
             try projectPersistence.save(snapshot: snapshot)
             refreshRecentProjects()
-            lastError = nil
+            lastProjectPersistenceError = nil
         } catch {
-            lastError = error.localizedDescription
+            lastProjectPersistenceError = error.localizedDescription
         }
     }
 
