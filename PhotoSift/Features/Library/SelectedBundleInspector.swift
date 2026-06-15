@@ -104,7 +104,7 @@ struct BundlePreviewSheet: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(bundle.fileSummary)
                             .font(.callout.weight(.medium))
-                        Text("左右键切换当前照片，Space 保持大图预览。")
+                        Text("普通浏览时可用左右键切换；如果进擂台，左右键会改成直接选左图或右图。Space 保持大图预览。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

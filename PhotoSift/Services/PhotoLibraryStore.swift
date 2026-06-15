@@ -610,11 +610,11 @@ final class PhotoLibraryStore {
     }
 
     var shortcutOverviewText: String {
-        "快捷键：\(shortcutKeyLabel(for: .keep)) 保留，\(shortcutKeyLabel(for: .reject)) 或 Delete 放入删除篮，\(shortcutKeyLabel(for: .compare)) 加入对比，1-5 打星，0 清空星级，\(shortcutKeyLabel(for: .processed)) 标记已处理，左右键切换，Space 放大预览。"
+        "快捷键：\(shortcutKeyLabel(for: .keep)) 保留，\(shortcutKeyLabel(for: .reject)) 或 Delete 放入删除篮，\(shortcutKeyLabel(for: .compare)) 加入对比，1-5 打星，0 清空星级，\(shortcutKeyLabel(for: .processed)) 标记已处理，左右键切换，Space 放大预览。进擂台后，左右键会改成直接选左图或右图。"
     }
 
     var arenaShortcutOverviewText: String {
-        "擂台里可用 \(shortcutKeyLabel(for: .arenaPickLeft)) 选 A，\(shortcutKeyLabel(for: .arenaPickRight)) 选 B。"
+        "擂台里可用左右键或 \(shortcutKeyLabel(for: .arenaPickLeft)) / \(shortcutKeyLabel(for: .arenaPickRight)) 直接选左右，P / X / 数字键仍会作用到当前高亮的这张。"
     }
 
     var skippedFileTypeSummaries: [SkippedFileTypeSummary] {

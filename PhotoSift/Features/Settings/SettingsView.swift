@@ -94,7 +94,7 @@ struct SettingsView: View {
             }
 
             Section("快捷键") {
-                Text("1.0 先开放常用字母键。固定键暂时不改：← / → 切换、Space 预览、Delete 放入删除篮、1-5 星、0 清空星级。")
+                Text("1.0 先开放常用字母键。固定键暂时不改：普通浏览时 ← / → 切换，进擂台后 ← / → 改成选左图 / 右图；Space 预览，Delete 放入删除篮，1-5 星，0 清空星级。")
                     .foregroundStyle(.secondary)
 
                 ForEach(library.customizableShortcutActions) { action in
