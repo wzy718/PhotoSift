@@ -187,6 +187,28 @@ private struct BundleInspectorContent: View {
         return parts.isEmpty ? "\(bundle.files.count) 个文件" : parts.joined(separator: " · ")
     }
 
+    private var primaryFileName: String {
+        bundle.preferredDisplayFile?.fileName ?? sortedFiles.first?.fileName ?? "未识别文件"
+    }
+
+    private var primaryFormatSummary: String {
+        let extensions = sortedFiles
+            .map { file in
+                let ext = file.url.pathExtension.uppercased()
+                return ext.isEmpty ? file.kind.title : ext
+            }
+
+        var seen = Set<String>()
+        let ordered = extensions.filter { seen.insert($0).inserted }
+        return ordered.joined(separator: " · ")
+    }
+
+    private var primarySizeSummary: String {
+        bundle.preferredDisplayFile?.pixelSizeTitle
+            ?? sortedFiles.compactMap(\.pixelSizeTitle).first
+            ?? "尺寸未识别"
+    }
+
     private var folderName: String {
         let baseURL = bundle.previewURL ?? bundle.files.first?.url
         return baseURL?.deletingLastPathComponent().lastPathComponent ?? "未知来源"
@@ -382,6 +404,9 @@ private struct BundleInspectorContent: View {
             InspectorCard {
                 VStack(alignment: .leading, spacing: 12) {
                     InspectorSectionTitle("基本信息")
+                    InspectorFactRow(title: "代表文件", value: primaryFileName)
+                    InspectorFactRow(title: "主要格式", value: primaryFormatSummary)
+                    InspectorFactRow(title: "主要尺寸", value: primarySizeSummary)
                     InspectorFactRow(title: "拍摄时间", value: bundle.capturedAtTitle)
                     InspectorFactRow(title: "拍摄设备", value: bundle.deviceTitle)
                     InspectorFactRow(title: "地点线索", value: bundle.locationTitle)
@@ -610,6 +635,11 @@ private struct BundleInspectorContent: View {
                                 VStack(alignment: .trailing, spacing: 4) {
                                     Text(file.kind.title)
                                         .font(.caption.weight(.semibold))
+                                    if let pixelSizeTitle = file.pixelSizeTitle {
+                                        Text(pixelSizeTitle)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
                                     Text(file.byteSizeTitle)
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
