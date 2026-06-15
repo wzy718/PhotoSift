@@ -297,6 +297,10 @@ private struct MomentModeGuideBanner: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
+            Text("想手动拆组、合组或忽略自动分组时，直接右键照片卡片就行。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
             HStack(spacing: 10) {
                 Button(primaryActionTitle, action: primaryAction)
                     .buttonStyle(.borderedProminent)

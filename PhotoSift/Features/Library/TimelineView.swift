@@ -359,6 +359,10 @@ private struct ModeGuideBanner: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
+            Text("如果发现自动分组不对，右键照片卡片就能直接拆组、合组或忽略这次分组。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
             HStack(spacing: 10) {
                 Button(primaryActionTitle, action: primaryAction)
                     .buttonStyle(.borderedProminent)

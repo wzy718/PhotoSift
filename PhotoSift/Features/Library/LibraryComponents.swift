@@ -54,6 +54,27 @@ struct PhotoBundleCard: View {
         library.compareSelectionIndex(for: bundle.id)
     }
 
+    private var relatedBundles: [PhotoBundle] {
+        library.relatedBundles(for: bundle.id)
+    }
+
+    private var pendingMergeSource: PhotoBundle? {
+        library.pendingGroupMergeSource
+    }
+
+    private var isPendingMergeSource: Bool {
+        pendingMergeSource?.id == bundle.id
+    }
+
+    private var canMergePendingIntoCurrent: Bool {
+        guard let pendingMergeSource else { return false }
+        return pendingMergeSource.id != bundle.id
+    }
+
+    private var canSplitFromGroup: Bool {
+        relatedBundles.count > 1
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             PhotoThumbnailView(url: bundle.previewURL)
@@ -147,6 +168,49 @@ struct PhotoBundleCard: View {
         .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .onTapGesture {
             onSelect?()
+        }
+        .contextMenu {
+            Button("放大预览") {
+                library.openPreview(for: bundle.id)
+            }
+
+            if canSplitFromGroup {
+                Button("进擂台比较这组") {
+                    library.openArena(for: bundle.id)
+                }
+            }
+
+            Divider()
+
+            if canMergePendingIntoCurrent {
+                Button("和待合并照片放到同一组") {
+                    library.mergePendingGroup(into: bundle.id)
+                }
+
+                Button("改成待合并照片") {
+                    library.togglePendingGroupMergeSource(for: bundle.id)
+                }
+            } else {
+                Button(isPendingMergeSource ? "取消待合并" : "设为待合并照片") {
+                    library.togglePendingGroupMergeSource(for: bundle.id)
+                }
+            }
+
+            Button("移出当前相似组") {
+                library.splitBundleFromGroup(bundle.id)
+            }
+            .disabled(!canSplitFromGroup)
+
+            if canSplitFromGroup {
+                Button(bundle.isManuallyGrouped ? "把这组全部拆开" : "忽略这次自动分组") {
+                    library.ignoreRecognizedGroup(for: bundle.id)
+                }
+            }
+
+            Button("恢复自动分组") {
+                library.restoreRecognizedGrouping(for: bundle.id)
+            }
+            .disabled(!bundle.isManuallyGrouped)
         }
         .overlay {
             if isSelected {
