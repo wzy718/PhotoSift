@@ -2218,6 +2218,7 @@ final class PhotoLibraryStore {
         do {
             try projectPersistence.save(snapshot: snapshot)
             refreshRecentProjects()
+            lastError = nil
         } catch {
             lastError = error.localizedDescription
         }

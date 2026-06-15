@@ -307,6 +307,12 @@ struct ProjectDashboardView: View {
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
 
+            if let lastError = library.lastError {
+                Label("本地项目记录这次没写成功：\(lastError)", systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+
             if library.canRevealCurrentProjectTrashLog {
                 Text(library.trashLogPathHint)
                     .font(.caption)
