@@ -260,7 +260,7 @@ struct ReviewTrashView: View {
 
                 if library.savesTrashLog, let logURL = library.trashLogFileURL {
                     Spacer()
-                    Text("日志位置：\(logURL.lastPathComponent)")
+                    Text("日志文件：\(logURL.lastPathComponent)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -273,7 +273,7 @@ struct ReviewTrashView: View {
             }
 
             if library.savesTrashLog {
-                Text("当前会保存删除日志，方便事后回看这次到底移走了哪些文件。")
+                Text("当前会额外保存日志文件，方便事后回看这次到底移走了哪些文件。")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
@@ -616,7 +616,7 @@ private struct RecentTrashOperationCard: View {
                 Spacer()
 
                 if canRevealLog {
-                    Button("打开日志位置") {
+                    Button("打开日志文件") {
                         onRevealLog()
                     }
                     .buttonStyle(.bordered)

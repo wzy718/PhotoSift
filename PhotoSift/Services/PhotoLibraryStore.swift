@@ -28,7 +28,7 @@ enum ActionFeedbackAction: Equatable {
         case .revealLatestExportFolder:
             return "打开导出位置"
         case .revealTrashLog:
-            return "打开删除日志"
+            return "打开日志文件"
         }
     }
 }
@@ -586,17 +586,17 @@ final class PhotoLibraryStore {
 
     var currentProjectTrashLogDetail: String {
         if hasCurrentProjectTrashLogRecord {
-            return "当前项目已经记下 \(currentProjectTrashLogOperationCount) 次清理，日志文件大小 \(trashLogFileSizeTitle)。"
+            return "当前项目已经记下 \(currentProjectTrashLogOperationCount) 次清理；额外日志文件大小 \(trashLogFileSizeTitle)。"
         }
 
         if lastTrashOperation != nil {
             return savesTrashLog
-                ? "最近一次清理已经跟项目一起记住了；等日志文件重新可用后，还能继续累计完整记录。"
+                ? "最近一次清理已经跟项目一起记住了；等额外日志文件重新可用后，还能继续累计完整记录。"
                 : "外部删除日志虽然已关闭，但当前项目还记着最近一次清理，重开 App 也能继续撤销或回看。"
         }
 
         return savesTrashLog
-            ? "当前项目还没写入删除日志。下次移入废纸篓后会自动记下。"
+            ? "当前项目还没写入额外日志文件。下次移入废纸篓后会自动记下。"
             : "当前已经关闭外部删除日志。之后 App 仍会记住最近一次清理，方便继续撤销和回看。"
     }
 
@@ -1816,7 +1816,7 @@ final class PhotoLibraryStore {
         }
 
         if let logSaveError = result.logSaveError {
-            details.append("删除日志保存失败：\(logSaveError)")
+            details.append("日志文件保存失败：\(logSaveError)")
         }
 
         lastTrashFailureSnapshot = trashFailureSnapshot(
@@ -1825,7 +1825,7 @@ final class PhotoLibraryStore {
                 ? "已经移入 \(movedCount) 个文件，另外 \(result.failures.count) 个没有处理成功。"
                 : "这次没有成功移入任何文件。你可以先看失败原因，再决定是否重试。",
             failures: result.failures,
-            notes: result.logSaveError.map { ["删除日志没写成功：\($0)"] } ?? []
+            notes: result.logSaveError.map { ["日志文件没写成功：\($0)"] } ?? []
         )
 
         if movedCount > 0 && result.failures.isEmpty && result.logSaveError == nil {
@@ -1833,7 +1833,7 @@ final class PhotoLibraryStore {
             actionFeedback = ActionFeedback(
                 tone: .success,
                 title: "已把 \(movedCount) 个文件移入废纸篓。",
-                details: [savesTrashLog ? "删除日志也已经记下来了。" : "当前没有写入外部删除日志，但最近一次清理已经跟项目一起记住了。"],
+                details: [savesTrashLog ? "日志文件也已经记下来了。" : "当前没有写入外部删除日志，但最近一次清理已经跟项目一起记住了。"],
                 action: recommendedPostTrashAction
             )
         } else if movedCount > 0 {

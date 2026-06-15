@@ -136,18 +136,18 @@ struct SettingsView: View {
                     Text(library.rawDeletionPolicy.detail)
                         .foregroundStyle(.secondary)
 
-                    Toggle("保存删除日志", isOn: Binding(
+                    Toggle("额外保存日志文件", isOn: Binding(
                         get: { library.savesTrashLog },
                         set: { library.updateSavesTrashLog($0) }
                     ))
 
                     Text(library.savesTrashLog
-                        ? "每次移入废纸篓都会把清单记到本地，方便回看这次动了哪些文件。"
+                        ? "每次移入废纸篓都会把清单额外写成日志文件，方便长期回看这次动了哪些文件。"
                         : "关闭后不会继续累计外部删除日志，但当前项目仍会记住最近一次清理，方便继续撤销和回看。")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 } else {
-                    Text("这里管的是当前项目的删图策略。先导入项目，再决定要不要保护 RAW、要不要记删除日志。")
+                    Text("这里管的是当前项目的删图策略。先导入项目，再决定要不要保护 RAW、要不要额外生成日志文件。")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }

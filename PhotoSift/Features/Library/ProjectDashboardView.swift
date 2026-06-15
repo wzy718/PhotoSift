@@ -309,7 +309,7 @@ struct ProjectDashboardView: View {
                 )
 
                 LocalProjectTile(
-                    title: "删除日志",
+                    title: "清理记录",
                     value: library.currentProjectTrashLogTitle,
                     detail: library.currentProjectTrashLogDetail,
                     systemImage: "list.bullet.rectangle"
@@ -347,7 +347,7 @@ struct ProjectDashboardView: View {
                 .buttonStyle(.bordered)
                 .disabled(!library.hasProjectSnapshotRecord)
 
-                Button("在访达里显示删除日志") {
+                Button("在访达里显示日志文件") {
                     library.revealTrashLogFile()
                 }
                 .buttonStyle(.bordered)
@@ -514,7 +514,7 @@ struct ProjectDashboardView: View {
                 title: "最近一次清理",
                 subtitle: isUndoable
                     ? "这次整理里最后一次移入废纸篓的结果"
-                    : (library.canRevealCurrentProjectTrashLog ? "来自本机删除日志的最近记录" : "当前项目记住的最近一次清理")
+                    : (library.canRevealCurrentProjectTrashLog ? "来自本机日志文件的最近记录" : "当前项目记住的最近一次清理")
             )
 
             Text(
@@ -834,7 +834,7 @@ private struct RecentTrashCard: View {
                 }
 
                 if canRevealLog {
-                    Button("打开删除日志") {
+                    Button("打开日志文件") {
                         onRevealLog()
                     }
                     .buttonStyle(.bordered)
