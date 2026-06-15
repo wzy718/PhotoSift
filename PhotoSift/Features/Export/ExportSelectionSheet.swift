@@ -63,6 +63,21 @@ struct ExportSelectionSheet: View {
                     LabeledContent("照片单元", value: "\(preview.bundleCount)")
                     LabeledContent("关联文件", value: "\(preview.fileCount)")
                     LabeledContent("预计体积", value: preview.byteSizeTitle)
+
+                    if request.target.usesFileCopy {
+                        LabeledContent("显示图", value: "\(preview.displayFileCount)")
+                        LabeledContent("RAW", value: "\(preview.rawFileCount)")
+                        LabeledContent("XMP", value: "\(preview.sidecarFileCount)")
+                        LabeledContent("视频", value: "\(preview.videoFileCount)")
+
+                        Text("这次会把命中照片单元里的关联文件一起复制出去，方便直接接到后期流程。")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("这次只会生成清单文件，不会复制原始照片。更适合留档、复核，或者先交给别人确认。")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
             .formStyle(.grouped)

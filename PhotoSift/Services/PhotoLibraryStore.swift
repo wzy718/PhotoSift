@@ -856,13 +856,18 @@ final class PhotoLibraryStore {
 
     func exportPreview(for request: ExportRequest) -> ExportPreviewSummary {
         let matchedBundles = bundlesForExport(request)
+        let files = matchedBundles.flatMap(\.files)
 
         return ExportPreviewSummary(
             bundleCount: matchedBundles.count,
-            fileCount: matchedBundles.reduce(0) { $0 + $1.files.count },
+            fileCount: files.count,
             totalBytes: matchedBundles.reduce(0) { total, bundle in
                 total + bundle.totalByteSize
-            }
+            },
+            displayFileCount: files.filter { $0.kind == .display }.count,
+            rawFileCount: files.filter { $0.kind == .raw }.count,
+            sidecarFileCount: files.filter { $0.kind == .sidecar }.count,
+            videoFileCount: files.filter { $0.kind == .video }.count
         )
     }
 

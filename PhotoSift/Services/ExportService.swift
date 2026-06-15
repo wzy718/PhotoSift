@@ -119,6 +119,10 @@ struct ExportPreviewSummary {
     var bundleCount: Int
     var fileCount: Int
     var totalBytes: Int64
+    var displayFileCount: Int
+    var rawFileCount: Int
+    var sidecarFileCount: Int
+    var videoFileCount: Int
 
     var byteSizeTitle: String {
         ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)
