@@ -57,6 +57,7 @@ struct PersistedProjectSnapshot: Codable {
     var scanCheckpoint: ScanCheckpoint?
     var lastScanFailureMessage: String?
     var lastTrashFailureSnapshot: FailureInspectionSnapshot?
+    var lastTrashOperation: TrashOperationLog?
     var lastExportRequest: ExportRequest?
     var lastExportResult: ExportResult?
     var savedAt: Date
@@ -75,6 +76,7 @@ struct PersistedProjectSnapshot: Codable {
         scanCheckpoint: ScanCheckpoint?,
         lastScanFailureMessage: String?,
         lastTrashFailureSnapshot: FailureInspectionSnapshot?,
+        lastTrashOperation: TrashOperationLog?,
         lastExportRequest: ExportRequest?,
         lastExportResult: ExportResult?,
         savedAt: Date
@@ -92,6 +94,7 @@ struct PersistedProjectSnapshot: Codable {
         self.scanCheckpoint = scanCheckpoint
         self.lastScanFailureMessage = lastScanFailureMessage
         self.lastTrashFailureSnapshot = lastTrashFailureSnapshot
+        self.lastTrashOperation = lastTrashOperation
         self.lastExportRequest = lastExportRequest
         self.lastExportResult = lastExportResult
         self.savedAt = savedAt
@@ -112,6 +115,7 @@ struct PersistedProjectSnapshot: Codable {
         scanCheckpoint = try container.decodeIfPresent(ScanCheckpoint.self, forKey: .scanCheckpoint)
         lastScanFailureMessage = try container.decodeIfPresent(String.self, forKey: .lastScanFailureMessage)
         lastTrashFailureSnapshot = try container.decodeIfPresent(FailureInspectionSnapshot.self, forKey: .lastTrashFailureSnapshot)
+        lastTrashOperation = try container.decodeIfPresent(TrashOperationLog.self, forKey: .lastTrashOperation)
         lastExportRequest = try container.decodeIfPresent(ExportRequest.self, forKey: .lastExportRequest)
         lastExportResult = try container.decodeIfPresent(ExportResult.self, forKey: .lastExportResult)
         savedAt = try container.decodeIfPresent(Date.self, forKey: .savedAt) ?? Date()

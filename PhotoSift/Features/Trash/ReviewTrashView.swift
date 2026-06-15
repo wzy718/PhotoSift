@@ -277,7 +277,7 @@ struct ReviewTrashView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
-                Text("当前已经关闭删除日志。删完后不会留下本地清单，但你这次仍然可以直接撤销。")
+                Text("当前已经关闭外部删除日志。删完后不会继续累计日志文件，但 App 仍会记住最近一次清理，方便继续撤销和回看。")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

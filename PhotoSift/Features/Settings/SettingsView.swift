@@ -143,7 +143,7 @@ struct SettingsView: View {
 
                     Text(library.savesTrashLog
                         ? "每次移入废纸篓都会把清单记到本地，方便回看这次动了哪些文件。"
-                        : "关闭后不会留下本地删除日志，但当前这次操作仍然可以直接撤销。")
+                        : "关闭后不会继续累计外部删除日志，但当前项目仍会记住最近一次清理，方便继续撤销和回看。")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 } else {

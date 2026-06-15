@@ -562,11 +562,19 @@ final class PhotoLibraryStore {
         currentProjectTrashLogOperationCount > 0
     }
 
+    var hasRecentProjectTrashActivity: Bool {
+        lastTrashOperation != nil || hasCurrentProjectTrashLogRecord
+    }
+
     var canRevealCurrentProjectTrashLog: Bool {
         hasCurrentProjectTrashLogRecord && hasTrashLogRecord
     }
 
     var currentProjectTrashLogTitle: String {
+        if !hasCurrentProjectTrashLogRecord, lastTrashOperation != nil {
+            return "最近 1 次"
+        }
+
         guard hasCurrentProjectTrashLogRecord else { return "暂时没有" }
 
         if currentProjectTrashLogOperationCount == 1 {
@@ -581,9 +589,15 @@ final class PhotoLibraryStore {
             return "当前项目已经记下 \(currentProjectTrashLogOperationCount) 次清理，日志文件大小 \(trashLogFileSizeTitle)。"
         }
 
+        if lastTrashOperation != nil {
+            return savesTrashLog
+                ? "最近一次清理已经跟项目一起记住了；等日志文件重新可用后，还能继续累计完整记录。"
+                : "外部删除日志虽然已关闭，但当前项目还记着最近一次清理，重开 App 也能继续撤销或回看。"
+        }
+
         return savesTrashLog
             ? "当前项目还没写入删除日志。下次移入废纸篓后会自动记下。"
-            : "当前已经关闭日志记录。删完后不会留下本地清单。"
+            : "当前已经关闭外部删除日志。之后 App 仍会记住最近一次清理，方便继续撤销和回看。"
     }
 
     var trashLogPathHint: String {
@@ -1819,12 +1833,12 @@ final class PhotoLibraryStore {
             actionFeedback = ActionFeedback(
                 tone: .success,
                 title: "已把 \(movedCount) 个文件移入废纸篓。",
-                details: [savesTrashLog ? "删除日志也已经记下来了。" : "当前没有保存删除日志，但你仍然可以撤销上一次操作。"],
+                details: [savesTrashLog ? "删除日志也已经记下来了。" : "当前没有写入外部删除日志，但最近一次清理已经跟项目一起记住了。"],
                 action: recommendedPostTrashAction
             )
         } else if movedCount > 0 {
             if !savesTrashLog && result.logSaveError == nil {
-                details.append("当前没有保存删除日志，但你仍然可以撤销上一次操作。")
+                details.append("当前没有写入外部删除日志，但最近一次清理已经跟项目一起记住了。")
             }
             actionFeedback = ActionFeedback(
                 tone: .warning,
@@ -2209,6 +2223,7 @@ final class PhotoLibraryStore {
         latestLoggedTrashOperation = trashService.latestLoggedOperation(for: restored.snapshot.projectID)
         lastScanFailureMessage = restored.snapshot.lastScanFailureMessage
         lastTrashFailureSnapshot = restored.snapshot.lastTrashFailureSnapshot
+        lastTrashOperation = restored.snapshot.lastTrashOperation
         if lastScanFailureMessage != nil {
             scanState = activeScanCheckpoint == nil
                 ? .failed("上次扫描中断")
@@ -2219,7 +2234,6 @@ final class PhotoLibraryStore {
         ensureValidSelection()
         bundleCullingUndoStack = []
         lastProjectPersistenceError = nil
-        lastTrashOperation = nil
         actionFeedback = nil
 
         persistCurrentProject()
@@ -2375,6 +2389,7 @@ final class PhotoLibraryStore {
             scanCheckpoint: activeScanCheckpoint,
             lastScanFailureMessage: lastScanFailureMessage,
             lastTrashFailureSnapshot: lastTrashFailureSnapshot,
+            lastTrashOperation: lastTrashOperation,
             lastExportRequest: lastExportRequest,
             lastExportResult: lastExportResult,
             savedAt: Date()
