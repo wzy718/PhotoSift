@@ -389,6 +389,18 @@ private struct TrashPolicyOptionCard: View {
         isCurrent ? Color.accentColor.opacity(0.55) : Color(nsColor: .separatorColor).opacity(0.4)
     }
 
+    private var fullyTrashedBundleCount: Int {
+        plan.bundles.filter { !$0.filesToTrash.isEmpty && $0.filesToKeep.isEmpty }.count
+    }
+
+    private var partiallyTrashedBundleCount: Int {
+        plan.bundles.filter { !$0.filesToTrash.isEmpty && !$0.filesToKeep.isEmpty }.count
+    }
+
+    private var fullyProtectedBundleCount: Int {
+        plan.bundles.filter { $0.filesToTrash.isEmpty }.count
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
@@ -435,8 +447,8 @@ private struct TrashPolicyOptionCard: View {
             }
 
             Text(plan.hasDeletableFiles
-                ? "按这条策略，这次会移入 \(plan.fileCountToTrash) 个文件。"
-                : "按这条策略，这次不会移入任何文件。")
+                ? "按这条策略，这次会移入 \(plan.fileCountToTrash) 个文件：整组移走 \(fullyTrashedBundleCount) 组，部分保留 \(partiallyTrashedBundleCount) 组，完全保留 \(fullyProtectedBundleCount) 组。"
+                : "按这条策略，这次不会移入任何文件；\(fullyProtectedBundleCount) 组都会先保留。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
