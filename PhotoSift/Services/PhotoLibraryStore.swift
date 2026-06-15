@@ -902,10 +902,15 @@ final class PhotoLibraryStore {
         persistCurrentProject()
 
         if repairedIDs.isEmpty {
+            var feedbackDetails = details
+            if let scanRecovery = projectSourceRepairScanRecoveryDetail() {
+                feedbackDetails.insert(scanRecovery, at: 0)
+            }
+
             actionFeedback = ActionFeedback(
                 tone: .warning,
                 title: "这次还没有修复成功任何离线来源。",
-                details: details.isEmpty ? ["请尽量选择原来的照片文件夹，而不是更上层或更下层目录。"] : details,
+                details: feedbackDetails.isEmpty ? ["请尽量选择原来的照片文件夹，而不是更上层或更下层目录。"] : feedbackDetails,
                 action: .repairProjectSources
             )
             return
@@ -913,13 +918,39 @@ final class PhotoLibraryStore {
 
         let repairedCount = repairedIDs.count
         let remainingCount = unavailableProjectFolderCount
+        var feedbackDetails = details
+        if let scanRecovery = projectSourceRepairScanRecoveryDetail() {
+            feedbackDetails.insert(scanRecovery, at: 0)
+        }
+
+        if remainingCount == 0 {
+            if lastScanFailureMessage != nil, activeScanCheckpoint != nil {
+                actionFeedback = ActionFeedback(
+                    tone: .warning,
+                    title: "已恢复 \(repairedCount) 个来源，可以继续上次中断的扫描。",
+                    details: feedbackDetails.isEmpty ? restoredProjectScanRecoveryDetails(canResumeScan: true) : feedbackDetails,
+                    action: .resumeScan
+                )
+                return
+            }
+
+            if lastScanFailureMessage != nil {
+                actionFeedback = ActionFeedback(
+                    tone: .warning,
+                    title: "已恢复 \(repairedCount) 个来源，可以重新开始上次中断的扫描。",
+                    details: feedbackDetails.isEmpty ? restoredProjectScanRecoveryDetails(canResumeScan: false) : feedbackDetails,
+                    action: .openRecommendedLanding
+                )
+                return
+            }
+        }
 
         actionFeedback = ActionFeedback(
             tone: remainingCount == 0 ? .success : .warning,
             title: remainingCount == 0
                 ? "已恢复 \(repairedCount) 个来源，当前项目来源都在线了。"
                 : "已恢复 \(repairedCount) 个来源，还有 \(remainingCount) 个暂时不在线。",
-            details: details,
+            details: feedbackDetails,
             action: remainingCount == 0 ? .openRecommendedLanding : .repairProjectSources
         )
     }
@@ -2209,6 +2240,13 @@ final class PhotoLibraryStore {
         }
 
         return ["上次扫描中途停下了，但没有保留断点；来源都在线后需要重新扫描当前项目。"]
+    }
+
+    private func projectSourceRepairScanRecoveryDetail() -> String? {
+        guard lastScanFailureMessage != nil else { return nil }
+        return activeScanCheckpoint == nil
+            ? "这个项目上次扫描中断过。来源都恢复后，需要重新扫描当前项目。"
+            : "这个项目上次扫描中断过。把来源都接回后，就可以从断点继续。"
     }
 
     private func unavailableSourceTitleWhenCannotResumeScan() -> String {
