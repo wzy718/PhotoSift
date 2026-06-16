@@ -268,6 +268,7 @@ final class PhotoLibraryStore {
     var bundles: [PhotoBundle]
     var selectedBundleID: PhotoBundle.ID?
     var previewBundleID: PhotoBundle.ID?
+    var isInspectorVisible: Bool
     var compareSelectionIDs: [PhotoBundle.ID]
     var arenaTargetGroupKey: String?
     var arenaPreferredBundleID: PhotoBundle.ID?
@@ -333,6 +334,7 @@ final class PhotoLibraryStore {
         self.bundles = bundles
         self.selectedBundleID = bundles.first?.id
         self.previewBundleID = nil
+        self.isInspectorVisible = false
         self.compareSelectionIDs = []
         self.arenaTargetGroupKey = nil
         self.arenaPreferredBundleID = nil
@@ -1294,6 +1296,19 @@ final class PhotoLibraryStore {
     func selectNextBundle() {
         guard let selectedBundleIndex else { return }
         selectBundle(bundles[min(selectedBundleIndex + 1, bundles.count - 1)].id)
+    }
+
+    func toggleInspectorVisibility() {
+        if bundles.isEmpty {
+            isInspectorVisible = false
+            return
+        }
+
+        isInspectorVisible.toggle()
+    }
+
+    func setInspectorVisibility(_ isVisible: Bool) {
+        isInspectorVisible = isVisible && !bundles.isEmpty
     }
 
     func keepSelectedBundle() {
@@ -2889,6 +2904,10 @@ final class PhotoLibraryStore {
 
     private func ensureValidSelection() {
         let validIDs = Set(bundles.map(\.id))
+
+        if bundles.isEmpty {
+            isInspectorVisible = false
+        }
 
         if let selectedBundleID, !validIDs.contains(selectedBundleID) {
             self.selectedBundleID = nil

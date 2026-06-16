@@ -41,10 +41,12 @@ struct PhotoBundleCard: View {
     @Environment(PhotoLibraryStore.self) private var library
     let bundle: PhotoBundle
     var isSelected: Bool = false
+    var thumbnailHeight: CGFloat = 136
     var onSelect: (() -> Void)?
     var onKeep: () -> Void
     var onReject: () -> Void
     var onRate: (Int) -> Void
+    @State private var isHovering = false
 
     private var displayedIssues: [CullingIssue] {
         library.visibleIssues(for: bundle)
@@ -83,11 +85,56 @@ struct PhotoBundleCard: View {
         bundle.colorLabel.map { "颜色标签：\($0.title)" } ?? "颜色标签"
     }
 
+    private var showsQuickActions: Bool {
+        isSelected || isHovering
+    }
+
+    private var issueCount: Int {
+        displayedIssues.count
+    }
+
+    private var summaryLine: String {
+        let timeText = bundle.capturedAt.map(Self.timeFormatter.string(from:)) ?? "时间未识别"
+        let parts: [String?] = [
+            timeText,
+            bundle.cameraModel == nil ? nil : bundle.deviceTitle,
+            bundle.hasRaw ? "RAW" : nil
+        ]
+
+        return parts.compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var metaSummary: String? {
+        var parts: [String] = []
+
+        if bundle.rating > 0 {
+            parts.append("\(bundle.rating) 星")
+        }
+
+        if bundle.isFavorite {
+            parts.append("收藏")
+        }
+
+        if let colorLabel = bundle.colorLabel {
+            parts.append(colorLabel.shortTitle)
+        }
+
+        if bundle.isProcessed {
+            parts.append("已处理")
+        }
+
+        if bundle.isLocked {
+            parts.append("锁定")
+        }
+
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             PhotoThumbnailView(url: bundle.previewURL)
-                .frame(height: 136)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .frame(height: thumbnailHeight)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(alignment: .topLeading) {
                     HStack(spacing: 6) {
                         DecisionBadge(decision: bundle.decision)
@@ -102,80 +149,80 @@ struct PhotoBundleCard: View {
                     .padding(8)
                 }
                 .overlay(alignment: .topTrailing) {
-                    if let compareSelectionIndex {
-                        CompareSelectionBadge(index: compareSelectionIndex)
-                            .padding(8)
+                    HStack(spacing: 6) {
+                        if let compareSelectionIndex {
+                            CompareSelectionBadge(index: compareSelectionIndex)
+                        }
+
+                        if issueCount > 0 {
+                            CompactIssueCountBadge(count: issueCount)
+                        }
                     }
+                    .padding(8)
                 }
 
-            VStack(alignment: .leading, spacing: 5) {
-                Text(bundle.title)
-                    .font(.headline)
-                    .lineLimit(1)
+            VStack(alignment: .leading, spacing: 4) {
+                if showsQuickActions {
+                    Text(bundle.title)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                }
 
-                Text(bundle.fileSummary)
+                Text(summaryLine)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
 
-                if bundle.cameraModel != nil || bundle.hasLocation {
-                    VStack(alignment: .leading, spacing: 3) {
-                        if bundle.cameraModel != nil {
-                            CaptureDeviceLabel(title: bundle.deviceTitle)
-                        }
+                if let metaSummary, showsQuickActions {
+                    Text(metaSummary)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
 
-                        if bundle.hasLocation {
-                            LocationHintLabel(title: bundle.locationTitle)
-                        }
+            if showsQuickActions {
+                HStack(spacing: 8) {
+                    Button(action: onKeep) {
+                        Label("保留", systemImage: "checkmark")
                     }
-                }
+                    .labelStyle(.iconOnly)
+                    .help("保留（\(library.shortcutKeyLabel(for: .keep))）")
 
-                if bundle.colorLabel != nil || bundle.isProcessed {
-                    BundleMetaStatusRow(bundle: bundle)
-                }
-            }
-
-            if !displayedIssues.isEmpty {
-                HStack(spacing: 6) {
-                    ForEach(displayedIssues.prefix(2)) { issue in
-                        IssueBadge(issue: issue)
+                    Button(action: onReject) {
+                        Label("拒绝", systemImage: "xmark")
                     }
+                    .labelStyle(.iconOnly)
+                    .disabled(bundle.isProtectedFromTrash)
+                    .help(bundle.trashProtectionSummary.map { "已\($0)保护，不能拒绝" } ?? "拒绝（\(library.shortcutKeyLabel(for: .reject))）")
+
+                    Button {
+                        library.toggleCompareSelection(for: bundle.id)
+                    } label: {
+                        Label(compareSelectionIndex == nil ? "加入对比" : "移出对比", systemImage: "square.split.2x1")
+                    }
+                    .labelStyle(.iconOnly)
+                    .help(compareSelectionIndex == nil
+                        ? "加入对比（\(library.shortcutKeyLabel(for: .compare))）"
+                        : "移出对比（\(library.shortcutKeyLabel(for: .compare))）")
+
+                    Spacer(minLength: 0)
+
+                    StarRatingView(rating: bundle.rating, onRate: onRate)
                 }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
-
-            HStack(spacing: 8) {
-                Button(action: onKeep) {
-                    Label("保留", systemImage: "checkmark")
-                }
-                .labelStyle(.iconOnly)
-                .help("保留（\(library.shortcutKeyLabel(for: .keep))）")
-
-                Button(action: onReject) {
-                    Label("拒绝", systemImage: "xmark")
-                }
-                .labelStyle(.iconOnly)
-                .disabled(bundle.isProtectedFromTrash)
-                .help(bundle.trashProtectionSummary.map { "已\($0)保护，不能拒绝" } ?? "拒绝（\(library.shortcutKeyLabel(for: .reject))）")
-
-                Button(compareSelectionIndex == nil ? "对比" : "已选") {
-                    library.toggleCompareSelection(for: bundle.id)
-                }
-                .help(compareSelectionIndex == nil
-                    ? "加入对比（\(library.shortcutKeyLabel(for: .compare))）"
-                    : "移出对比（\(library.shortcutKeyLabel(for: .compare))）")
-
-                Spacer()
-
-                StarRatingView(rating: bundle.rating, onRate: onRate)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
         }
         .padding(10)
-        .background(.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(cardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onTapGesture {
             onSelect?()
+        }
+        .onHover { hovering in
+            isHovering = hovering
         }
         .contextMenu {
             Button("放大预览") {
@@ -268,13 +315,46 @@ struct PhotoBundleCard: View {
         }
         .overlay {
             if isSelected {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(Color.accentColor, lineWidth: 2)
             } else {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(.separator.opacity(0.55), lineWidth: 1)
             }
         }
+        .animation(.easeInOut(duration: 0.15), value: showsQuickActions)
+    }
+
+    private var cardBackground: Color {
+        if isSelected {
+            return Color.accentColor.opacity(0.12)
+        }
+
+        if isHovering {
+            return Color(nsColor: .controlBackgroundColor)
+        }
+
+        return Color(nsColor: .windowBackgroundColor)
+    }
+
+    private static let timeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+}
+
+private struct CompactIssueCountBadge: View {
+    let count: Int
+
+    var body: some View {
+        Text("!\(count)")
+            .font(.caption2.weight(.bold))
+            .padding(.horizontal, 7)
+            .padding(.vertical, 5)
+            .foregroundStyle(Color.orange)
+            .background(Color.orange.opacity(0.14), in: Capsule())
     }
 }
 

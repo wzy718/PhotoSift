@@ -2,11 +2,59 @@ import SwiftUI
 
 struct TimelineView: View {
     @Environment(PhotoLibraryStore.self) private var library
+    @State private var filter: TimelineFilter = .all
+    @State private var sortOrder: TimelineSortOrder = .newestFirst
+    @State private var thumbnailDensity: Double = 0.45
+
+    private var filteredBundles: [PhotoBundle] {
+        timelineSortedBundles(from: library.bundles.filter(matchesFilter))
+    }
 
     private var daySections: [TimelineDaySection] {
-        buildDaySections().sorted { lhs, rhs in
-                (lhs.bundles.first?.capturedAt ?? .distantPast) > (rhs.bundles.first?.capturedAt ?? .distantPast)
-            }
+        buildDaySections(from: filteredBundles)
+    }
+
+    private var gridColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: cardMinimumWidth), spacing: 12)]
+    }
+
+    private var cardMinimumWidth: CGFloat {
+        150 + (thumbnailDensity * 110)
+    }
+
+    private var cardThumbnailHeight: CGFloat {
+        max(116, cardMinimumWidth * 0.72)
+    }
+
+    private var keptCount: Int {
+        library.bundles.filter { $0.decision == .keep }.count
+    }
+
+    private var undecidedCount: Int {
+        library.bundles.filter { $0.decision == .undecided }.count
+    }
+
+    private var issueBundleCount: Int {
+        library.bundles.filter { !library.visibleIssues(for: $0).isEmpty }.count
+    }
+
+    private var visibleCountSummary: String {
+        if filteredBundles.count == library.bundles.count {
+            return "当前显示 \(filteredBundles.count) 张"
+        }
+
+        return "当前显示 \(filteredBundles.count) / 全部 \(library.bundles.count) 张"
+    }
+
+    private var densityTitle: String {
+        switch thumbnailDensity {
+        case ..<0.25:
+            return "更密"
+        case ..<0.7:
+            return "标准"
+        default:
+            return "更大"
+        }
     }
 
     var body: some View {
@@ -15,82 +63,151 @@ struct TimelineView: View {
                 EmptyLibraryView(
                     title: library.hasActiveProject ? "继续扫描后就能看时间线" : "还没有照片",
                     message: library.hasActiveProject
-                        ? "当前项目来源已经记住了。把照片继续扫出来后，这里会按日期、时间段和设备排开。"
-                        : "导入文件夹后，这里会按日期、时间段和设备把照片排开。",
+                        ? "当前项目来源已经记住了。继续扫描后，这里会按日期排开，方便你先粗看再做取舍。"
+                        : "导入文件夹后，这里会先按日期排开，方便你一屏多看几张，再决定保留还是拒绝。",
                     actionTitle: library.hasActiveProject ? library.scanActionTitle : "导入照片",
                     actionSystemImage: library.hasActiveProject ? "arrow.clockwise" : "folder.badge.plus",
                     action: library.hasActiveProject ? library.rescanCurrentProject : library.presentFolderImporter
                 )
             } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 28) {
-                        timelineModeGuide
+                VStack(spacing: 0) {
+                    timelineControlBar
 
-                        ForEach(daySections) { daySection in
-                            VStack(alignment: .leading, spacing: 16) {
-                                SectionTitle(
-                                    title: daySection.dayTitle,
-                                    subtitle: daySectionSubtitle(for: daySection)
-                                )
+                    Divider()
+                        .padding(.horizontal, 18)
 
-                                ForEach(daySection.timeSections) { timeSection in
-                                    VStack(alignment: .leading, spacing: 12) {
-                                        TimelineTimeSectionHeader(
-                                            title: timeSection.bucket.title,
-                                            subtitle: timeSectionSubtitle(for: timeSection)
-                                        )
-
-                                        ForEach(timeSection.deviceSections) { deviceSection in
-                                            VStack(alignment: .leading, spacing: 10) {
-                                                TimelineDeviceSectionHeader(
-                                                    title: deviceSection.deviceTitle,
-                                                    subtitle: deviceSectionSubtitle(for: deviceSection)
+                    if daySections.isEmpty {
+                        TimelineFilterEmptyState(
+                            title: filter.emptyTitle,
+                            message: filter.emptyMessage,
+                            resetTitle: "看全部照片"
+                        ) {
+                            filter = .all
+                        }
+                    } else {
+                        ScrollView {
+                            LazyVStack(alignment: .leading, spacing: 18) {
+                                ForEach(daySections) { daySection in
+                                    TimelineDayGroup(section: daySection) {
+                                        LazyVGrid(columns: gridColumns, spacing: 12) {
+                                            ForEach(daySection.bundles) { bundle in
+                                                PhotoBundleCard(
+                                                    bundle: bundle,
+                                                    isSelected: library.selectedBundleID == bundle.id,
+                                                    thumbnailHeight: cardThumbnailHeight,
+                                                    onSelect: { library.selectBundle(bundle.id) },
+                                                    onKeep: { library.updateDecision(for: bundle.id, decision: .keep) },
+                                                    onReject: { library.updateDecision(for: bundle.id, decision: .reject) },
+                                                    onRate: { library.updateRating(for: bundle.id, rating: $0) }
                                                 )
-
-                                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 205), spacing: 14)], spacing: 14) {
-                                                    ForEach(deviceSection.bundles) { bundle in
-                                                        PhotoBundleCard(
-                                                            bundle: bundle,
-                                                            isSelected: library.selectedBundleID == bundle.id,
-                                                            onSelect: { library.selectBundle(bundle.id) },
-                                                            onKeep: { library.updateDecision(for: bundle.id, decision: .keep) },
-                                                            onReject: { library.updateDecision(for: bundle.id, decision: .reject) },
-                                                            onRate: { library.updateRating(for: bundle.id, rating: $0) }
-                                                        )
-                                                    }
-                                                }
                                             }
                                         }
                                     }
                                 }
                             }
+                            .padding(18)
                         }
                     }
-                    .padding(28)
+                }
+                .safeAreaInset(edge: .bottom) {
+                    TimelineStatusBar(
+                        visibleCountSummary: visibleCountSummary,
+                        keptCount: keptCount,
+                        undecidedCount: undecidedCount,
+                        issueBundleCount: issueBundleCount
+                    )
                 }
             }
         }
         .navigationTitle("时间线")
     }
 
-    private var timelineModeGuide: some View {
-        ModeGuideBanner(
-            title: library.projectMode == .travel ? "先按天粗看，再统一清理" : "时间线更适合补看全局",
-            message: library.projectMode == .travel
-                ? "这里会把每天的照片拆开排好，适合先筛掉截图、票据、低清副本和明显失误。"
-                : "如果你已经在同一瞬间里挑过一轮，这里更适合回来看整体节奏、设备切换和漏网照片。",
-            detail: library.projectMode == .travel
-                ? "当前共有 \(daySections.count) 天内容，先从最近一天开始看会更顺手。"
-                : "摄影师模式下，未决定且带提示的照片会排在每个时间段前面。",
-            primaryActionTitle: library.projectMode == .travel ? "打开删除篮" : "打开同一瞬间",
-            primaryAction: {
-                library.navigateToTab(library.projectMode == .travel ? .trash : .moments)
-            },
-            secondaryActionTitle: library.projectMode == .travel ? "继续按天看" : (library.canOpenArenaMeaningfully ? "直接进擂台" : nil),
-            secondaryAction: library.projectMode == .travel
-                ? nil
-                : { library.navigateToTab(library.canOpenArenaMeaningfully ? .arena : .moments) }
-        )
+    private var timelineControlBar: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(TimelineFilter.allCases) { currentFilter in
+                        TimelineFilterChip(
+                            title: currentFilter.title,
+                            count: bundleCount(for: currentFilter),
+                            isSelected: filter == currentFilter
+                        ) {
+                            filter = currentFilter
+                        }
+                    }
+                }
+            }
+
+            HStack(alignment: .center, spacing: 16) {
+                Picker("排序", selection: $sortOrder) {
+                    ForEach(TimelineSortOrder.allCases) { order in
+                        Text(order.title).tag(order)
+                    }
+                }
+                .pickerStyle(.menu)
+                .frame(width: 134)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        Text("缩略图大小")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+
+                        Text(densityTitle)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Slider(value: $thumbnailDensity, in: 0...1)
+                        .frame(maxWidth: 220)
+                }
+
+                Spacer(minLength: 12)
+
+                Button {
+                    library.toggleInspectorVisibility()
+                } label: {
+                    Label(library.isInspectorVisible ? "收起信息" : "信息", systemImage: "sidebar.right")
+                }
+                .buttonStyle(.bordered)
+                .keyboardShortcut("i", modifiers: [])
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 18)
+        .padding(.bottom, 14)
+    }
+
+    private func matchesFilter(_ bundle: PhotoBundle) -> Bool {
+        switch filter {
+        case .all:
+            return true
+        case .undecided:
+            return bundle.decision == .undecided
+        case .keep:
+            return bundle.decision == .keep
+        case .reject:
+            return bundle.decision == .reject
+        case .issues:
+            return !library.visibleIssues(for: bundle).isEmpty
+        }
+    }
+
+    private func bundleCount(for filter: TimelineFilter) -> Int {
+        library.bundles.filter {
+            switch filter {
+            case .all:
+                return true
+            case .undecided:
+                return $0.decision == .undecided
+            case .keep:
+                return $0.decision == .keep
+            case .reject:
+                return $0.decision == .reject
+            case .issues:
+                return !library.visibleIssues(for: $0).isEmpty
+            }
+        }.count
     }
 
     private func deviceSummary(for bundles: [PhotoBundle]) -> String {
@@ -141,130 +258,95 @@ struct TimelineView: View {
         return "\(firstTitle)-\(lastTitle)"
     }
 
-    private func daySectionSubtitle(for section: TimelineDaySection) -> String {
+    private func bucketSummary(for bundles: [PhotoBundle]) -> String {
+        let groupedByBucket = Dictionary(grouping: bundles, by: \.timeBucket)
+        let segments = groupedByBucket.keys
+            .sorted { $0.sortOrder < $1.sortOrder }
+            .compactMap { bucket -> String? in
+                guard let bucketBundles = groupedByBucket[bucket] else { return nil }
+                let range = timeRangeTitle(for: bucketBundles)
+
+                if range.isEmpty {
+                    return bucket.title
+                }
+
+                return "\(bucket.title) \(range)"
+            }
+
+        return segments.joined(separator: " · ")
+    }
+
+    private func daySectionSummary(for bundles: [PhotoBundle]) -> String {
+        let issueCount = visibleIssueCount(in: bundles)
         let parts: [String?] = [
-            "\(section.bundles.count) 个照片单元",
-            deviceSummary(for: section.bundles),
-            locationSummary(for: section.bundles),
-            visibleIssueCount(in: section.bundles) > 0 ? "\(visibleIssueCount(in: section.bundles)) 条提示" : nil
+            "\(bundles.count) 张",
+            deviceSummary(for: bundles),
+            locationSummary(for: bundles),
+            issueCount > 0 ? "\(issueCount) 张带提示" : nil
         ]
+
         return parts.compactMap { $0 }.joined(separator: " · ")
     }
 
-    private func timeSectionSubtitle(for section: TimelineTimeSection) -> String {
-        let parts: [String?] = [
-            "\(section.bundles.count) 个照片单元",
-            timeRangeTitle(for: section.bundles),
-            section.deviceSections.count > 1 ? "\(section.deviceSections.count) 台设备" : deviceSummary(for: section.bundles),
-            locationSummary(for: section.bundles),
-            visibleIssueCount(in: section.bundles) > 0 ? "\(visibleIssueCount(in: section.bundles)) 条提示" : nil
-        ]
-
-        return parts
-            .compactMap { $0 }
-            .filter { !$0.isEmpty }
-            .joined(separator: " · ")
-    }
-
-    private func deviceSectionSubtitle(for section: TimelineDeviceSection) -> String {
-        let parts: [String?] = [
-            "\(section.bundles.count) 个照片单元",
-            timeRangeTitle(for: section.bundles),
-            locationSummary(for: section.bundles),
-            visibleIssueCount(in: section.bundles) > 0 ? "\(visibleIssueCount(in: section.bundles)) 条提示" : nil
-        ]
-
-        return parts
-            .compactMap { $0 }
-            .filter { !$0.isEmpty }
-            .joined(separator: " · ")
-    }
-
     private func visibleIssueCount(in bundles: [PhotoBundle]) -> Int {
-        bundles.reduce(0) { $0 + library.visibleIssues(for: $1).count }
+        bundles.filter { !library.visibleIssues(for: $0).isEmpty }.count
     }
 
-    private func buildDaySections() -> [TimelineDaySection] {
-        let groupedByDay = Dictionary(grouping: library.bundles, by: \.dayTitle)
+    private func buildDaySections(from bundles: [PhotoBundle]) -> [TimelineDaySection] {
+        let groupedByDay = Dictionary(grouping: bundles, by: \.dayTitle)
 
-        return groupedByDay.map { dayTitle, bundles in
-            let sortedBundles = timelineSortedBundles(from: bundles)
+        return groupedByDay.map { dayTitle, dayBundles in
+            let sortedBundles = timeSortedBundles(from: dayBundles)
             return TimelineDaySection(
                 dayTitle: dayTitle,
+                dayDate: sortedBundles.compactMap(\.capturedAt).first,
                 bundles: sortedBundles,
-                timeSections: buildTimeSections(from: sortedBundles)
-            )
-        }
-    }
-
-    private func buildTimeSections(from bundles: [PhotoBundle]) -> [TimelineTimeSection] {
-        let groupedByTime = Dictionary(grouping: bundles, by: \.timeBucket)
-
-        return groupedByTime.map { bucket, sectionBundles in
-            let sortedSectionBundles = timelineSortedBundles(from: sectionBundles)
-            return TimelineTimeSection(
-                bucket: bucket,
-                bundles: sortedSectionBundles,
-                deviceSections: buildDeviceSections(from: sortedSectionBundles)
+                summaryLine: daySectionSummary(for: sortedBundles),
+                timeSummary: bucketSummary(for: sortedBundles)
             )
         }
         .sorted { lhs, rhs in
-            lhs.bucket.sortOrder < rhs.bucket.sortOrder
+            switch (lhs.dayDate, rhs.dayDate) {
+            case let (lhsDate?, rhsDate?):
+                if lhsDate == rhsDate {
+                    return lhs.dayTitle.localizedStandardCompare(rhs.dayTitle) == .orderedAscending
+                }
+                switch sortOrder {
+                case .newestFirst:
+                    return lhsDate > rhsDate
+                case .oldestFirst:
+                    return lhsDate < rhsDate
+                }
+            case (_?, nil):
+                return true
+            case (nil, _?):
+                return false
+            case (nil, nil):
+                return lhs.dayTitle.localizedStandardCompare(rhs.dayTitle) == .orderedAscending
+            }
         }
-    }
-
-    private func buildDeviceSections(from bundles: [PhotoBundle]) -> [TimelineDeviceSection] {
-        let groupedByDevice = Dictionary(grouping: bundles, by: \.deviceTitle)
-
-        return groupedByDevice.map { deviceTitle, deviceBundles in
-            TimelineDeviceSection(
-                deviceTitle: deviceTitle,
-                bundles: timelineSortedBundles(from: deviceBundles)
-            )
-        }
-        .sorted(by: sortDeviceSections(lhs:rhs:))
     }
 
     private func timelineSortedBundles(from bundles: [PhotoBundle]) -> [PhotoBundle] {
-        switch library.projectMode {
-        case .travel:
-            return bundles.sortedByCaptureDate()
-        case .photographer:
-            return bundles.sorted { lhs, rhs in
-                let lhsScore = photographerTimelineScore(for: lhs)
-                let rhsScore = photographerTimelineScore(for: rhs)
+        timeSortedBundles(from: bundles)
+    }
 
-                if lhsScore == rhsScore {
-                    return (lhs.capturedAt ?? .distantPast) < (rhs.capturedAt ?? .distantPast)
+    private func timeSortedBundles(from bundles: [PhotoBundle]) -> [PhotoBundle] {
+        bundles.sorted { lhs, rhs in
+            switch (lhs.capturedAt, rhs.capturedAt) {
+            case let (lhsDate?, rhsDate?):
+                if lhsDate == rhsDate {
+                    return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
                 }
-
-                return lhsScore > rhsScore
+                return lhsDate < rhsDate
+            case (_?, nil):
+                return true
+            case (nil, _?):
+                return false
+            case (nil, nil):
+                return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
             }
         }
-    }
-
-    private func photographerTimelineScore(for bundle: PhotoBundle) -> Int {
-        let undecidedWeight = bundle.decision == .undecided ? 100 : 0
-        let issueWeight = library.visibleIssues(for: bundle).count * 10
-        let rawWeight = bundle.hasRaw ? 4 : 0
-        let favoritePenalty = bundle.isFavorite ? -3 : 0
-        return undecidedWeight + issueWeight + rawWeight + favoritePenalty
-    }
-
-    private func sortDeviceSections(lhs: TimelineDeviceSection, rhs: TimelineDeviceSection) -> Bool {
-        let lhsFirstDate = lhs.bundles.compactMap(\.capturedAt).first ?? .distantPast
-        let rhsFirstDate = rhs.bundles.compactMap(\.capturedAt).first ?? .distantPast
-
-        if lhsFirstDate != rhsFirstDate {
-            switch library.projectMode {
-            case .travel:
-                return lhsFirstDate < rhsFirstDate
-            case .photographer:
-                return lhsFirstDate > rhsFirstDate
-            }
-        }
-
-        return lhs.deviceTitle.localizedStandardCompare(rhs.deviceTitle) == .orderedAscending
     }
 
     private static let timeFormatter: DateFormatter = {
@@ -278,111 +360,211 @@ struct TimelineView: View {
 private struct TimelineDaySection: Identifiable {
     var id: String { dayTitle }
     let dayTitle: String
+    let dayDate: Date?
     let bundles: [PhotoBundle]
-    let timeSections: [TimelineTimeSection]
+    let summaryLine: String
+    let timeSummary: String
 }
 
-private struct TimelineTimeSection: Identifiable {
-    var id: String { bucket.rawValue }
-    let bucket: PhotoTimeBucket
-    let bundles: [PhotoBundle]
-    let deviceSections: [TimelineDeviceSection]
-}
+private enum TimelineFilter: String, CaseIterable, Identifiable {
+    case all
+    case undecided
+    case keep
+    case reject
+    case issues
 
-private struct TimelineDeviceSection: Identifiable {
-    var id: String { deviceTitle }
-    let deviceTitle: String
-    let bundles: [PhotoBundle]
-}
+    var id: String { rawValue }
 
-private struct TimelineTimeSectionHeader: View {
-    let title: String
-    let subtitle: String
+    var title: String {
+        switch self {
+        case .all:
+            return "全部"
+        case .undecided:
+            return "未决定"
+        case .keep:
+            return "保留"
+        case .reject:
+            return "拒绝"
+        case .issues:
+            return "有提示"
+        }
+    }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.headline)
+    var emptyTitle: String {
+        switch self {
+        case .all:
+            return "这里暂时还没有照片。"
+        case .undecided:
+            return "现在没有未决定的照片了。"
+        case .keep:
+            return "现在还没有标成保留的照片。"
+        case .reject:
+            return "现在还没有放进删除篮的照片。"
+        case .issues:
+            return "现在没有带提示的照片。"
+        }
+    }
 
-            if !subtitle.isEmpty {
-                Text(subtitle)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
+    var emptyMessage: String {
+        switch self {
+        case .all:
+            return "可以先导入照片，或者继续扫描当前项目。"
+        case .undecided:
+            return "可以切回全部照片，或者去看保留和拒绝结果。"
+        case .keep:
+            return "按 P 保留，或者先从未决定照片开始过一遍。"
+        case .reject:
+            return "按 X 或 Delete 才会把照片放进删除篮。"
+        case .issues:
+            return "可以切回全部照片，或者去同一瞬间里继续筛。"
         }
     }
 }
 
-private struct TimelineDeviceSectionHeader: View {
+private enum TimelineSortOrder: String, CaseIterable, Identifiable {
+    case newestFirst
+    case oldestFirst
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .newestFirst:
+            return "最近在前"
+        case .oldestFirst:
+            return "最早在前"
+        }
+    }
+}
+
+private struct TimelineFilterChip: View {
     let title: String
-    let subtitle: String
+    let count: Int
+    let isSelected: Bool
+    let action: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        Button(action: action) {
             HStack(spacing: 8) {
-                Image(systemName: "camera")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-
                 Text(title)
                     .font(.callout.weight(.semibold))
+                Text("\(count)")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(isSelected ? .white.opacity(0.88) : .secondary)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(backgroundColor, in: Capsule())
+            .overlay {
+                Capsule()
+                    .stroke(borderColor, lineWidth: isSelected ? 0 : 1)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var backgroundColor: Color {
+        isSelected ? .accentColor : Color(nsColor: .controlBackgroundColor)
+    }
+
+    private var borderColor: Color {
+        Color(nsColor: .separatorColor).opacity(0.5)
+    }
+}
+
+private struct TimelineDayGroup<Content: View>: View {
+    let section: TimelineDaySection
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(section.dayTitle)
+                    .font(.title3.weight(.semibold))
+
+                Text(section.summaryLine)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+
+                if !section.timeSummary.isEmpty {
+                    Text(section.timeSummary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
 
-            if !subtitle.isEmpty {
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            content
+        }
+        .padding(18)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(.separator.opacity(0.35), lineWidth: 1)
         }
     }
 }
 
-private struct ModeGuideBanner: View {
+private struct TimelineFilterEmptyState: View {
     let title: String
     let message: String
-    let detail: String
-    let primaryActionTitle: String
-    let primaryAction: () -> Void
-    let secondaryActionTitle: String?
-    let secondaryAction: (() -> Void)?
+    let resetTitle: String
+    let resetAction: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(spacing: 14) {
+            Image(systemName: "line.3.horizontal.decrease.circle")
+                .font(.system(size: 34))
+                .foregroundStyle(.secondary)
+
             Text(title)
                 .font(.title3.weight(.semibold))
 
             Text(message)
                 .font(.callout)
                 .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 420)
 
-            Text(detail)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            Text("如果发现自动分组不对，或者某条提示其实是误判，右键照片卡片就能直接处理。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            HStack(spacing: 10) {
-                Button(primaryActionTitle, action: primaryAction)
-                    .buttonStyle(.borderedProminent)
-
-                if let secondaryActionTitle, let secondaryAction {
-                    Button(secondaryActionTitle, action: secondaryAction)
-                        .buttonStyle(.bordered)
-                }
-            }
+            Button(resetTitle, action: resetAction)
+                .buttonStyle(.borderedProminent)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(32)
     }
 }
 
-private extension Array where Element == PhotoBundle {
-    func sortedByCaptureDate() -> [PhotoBundle] {
-        sorted { lhs, rhs in
-            (lhs.capturedAt ?? .distantPast) < (rhs.capturedAt ?? .distantPast)
+private struct TimelineStatusBar: View {
+    let visibleCountSummary: String
+    let keptCount: Int
+    let undecidedCount: Int
+    let issueBundleCount: Int
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(visibleCountSummary)
+            Text("已选 \(keptCount) 张")
+            Text("未决定 \(undecidedCount) 张")
+
+            if issueBundleCount > 0 {
+                Text("有提示 \(issueBundleCount) 张")
+            }
+
+            Spacer(minLength: 12)
+
+            Text("P 保留")
+            Text("X 拒绝")
+            Text("1-5 星")
+            Text("Space 大图")
+            Text("C 对比")
+            Text("I 信息")
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+        .background(.bar)
+        .overlay(alignment: .top) {
+            Divider()
         }
     }
 }

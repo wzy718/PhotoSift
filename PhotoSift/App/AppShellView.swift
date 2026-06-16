@@ -60,14 +60,13 @@ struct AppShellView: View {
                     .padding(.bottom, 12)
                 }
 
-                HSplitView {
-                    Group {
-                        currentTab.content()
+                if shouldShowInspectorPanel {
+                    HSplitView {
+                        primaryContentView
+                        SelectedBundleInspector()
                     }
-                    .id(currentTab)
-                    .frame(minWidth: 720, maxWidth: .infinity, maxHeight: .infinity)
-
-                    SelectedBundleInspector()
+                } else {
+                    primaryContentView
                 }
             }
             .toolbar {
@@ -150,6 +149,7 @@ struct AppShellView: View {
         }
         .onChange(of: library.currentProjectID) {
             hasAutoOpenedWorkTab = false
+            library.setInspectorVisibility(false)
 
             if library.currentProjectID == nil {
                 selection = .project
@@ -159,6 +159,9 @@ struct AppShellView: View {
             autoOpenRecommendedTabIfNeeded()
         }
         .onChange(of: library.bundles.count) {
+            if library.bundles.isEmpty {
+                library.setInspectorVisibility(false)
+            }
             autoOpenRecommendedTabIfNeeded()
         }
         .alert("确认清空当前项目？", isPresented: $showsClearConfirmation) {
@@ -182,6 +185,27 @@ struct AppShellView: View {
 
     private var currentTab: AppTab {
         selection ?? .project
+    }
+
+    private var supportsInspectorPanel: Bool {
+        switch currentTab {
+        case .timeline, .moments, .arena, .trash:
+            return true
+        case .project, .settings:
+            return false
+        }
+    }
+
+    private var shouldShowInspectorPanel: Bool {
+        supportsInspectorPanel && library.isInspectorVisible
+    }
+
+    private var primaryContentView: some View {
+        Group {
+            currentTab.content()
+        }
+        .id(currentTab)
+        .frame(minWidth: 720, maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var globalFeedback: ActionFeedback? {

@@ -133,6 +133,9 @@ struct BundlePreviewSheet: View {
 
 private struct BundleInspectorContent: View {
     @Environment(PhotoLibraryStore.self) private var library
+    @State private var showsBasicInfo = false
+    @State private var showsGroupingTools = false
+    @State private var showsFileDetails = false
 
     let bundle: PhotoBundle
     let relatedBundles: [PhotoBundle]
@@ -376,122 +379,31 @@ private struct BundleInspectorContent: View {
                         library.updateRating(for: bundle.id, rating: value)
                     }
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("颜色标签")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                    DisclosureGroup("更多操作") {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("颜色标签")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
 
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 8)], spacing: 8) {
-                            ForEach(PhotoColorLabel.allCases) { colorLabel in
-                                ColorLabelChoiceButton(
-                                    colorLabel: colorLabel,
-                                    isSelected: bundle.colorLabel == colorLabel
-                                ) {
-                                    library.updateColorLabel(for: bundle.id, colorLabel: colorLabel)
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 8)], spacing: 8) {
+                                ForEach(PhotoColorLabel.allCases) { colorLabel in
+                                    ColorLabelChoiceButton(
+                                        colorLabel: colorLabel,
+                                        isSelected: bundle.colorLabel == colorLabel
+                                    ) {
+                                        library.updateColorLabel(for: bundle.id, colorLabel: colorLabel)
+                                    }
                                 }
                             }
-                        }
 
-                        if bundle.colorLabel != nil {
-                            Button("清除颜色标签") {
-                                library.updateColorLabel(for: bundle.id, colorLabel: nil)
+                            if bundle.colorLabel != nil {
+                                Button("清除颜色标签") {
+                                    library.updateColorLabel(for: bundle.id, colorLabel: nil)
+                                }
+                                .buttonStyle(.bordered)
                             }
-                            .buttonStyle(.bordered)
                         }
-                    }
-                }
-            }
-
-            InspectorCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    InspectorSectionTitle("基本信息")
-                    InspectorFactRow(title: "代表文件", value: primaryFileName)
-                    InspectorFactRow(title: "主要格式", value: primaryFormatSummary)
-                    InspectorFactRow(title: "主要尺寸", value: primarySizeSummary)
-                    InspectorFactRow(title: "拍摄时间", value: bundle.capturedAtTitle)
-                    InspectorFactRow(title: "拍摄设备", value: bundle.deviceTitle)
-                    InspectorFactRow(title: "地点线索", value: bundle.locationTitle)
-                    InspectorFactRow(title: "总大小", value: bundle.totalByteSizeTitle)
-                    InspectorFactRow(title: "来源文件夹", value: folderName)
-                    InspectorFactRow(title: "文件关系", value: relationSummary)
-                    InspectorFactRow(
-                        title: "所在相似组",
-                        value: relatedBundles.count > 1
-                            ? "同一瞬间里共 \(relatedBundles.count) 张候选"
-                            : "当前单独成组"
-                    )
-                }
-            }
-
-            InspectorCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    InspectorSectionTitle("关系修正")
-
-                    HStack(spacing: 8) {
-                        InspectorStatusChip(title: groupingStateTitle)
-
-                        if relatedBundles.count > 1 {
-                            InspectorStatusChip(title: "当前组 \(relatedBundles.count) 张")
-                        } else {
-                            InspectorStatusChip(title: "当前单独成组")
-                        }
-                    }
-
-                    Text(groupingDescription)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-
-                    if let pendingMergeHint {
-                        Text(pendingMergeHint)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    HStack(spacing: 8) {
-                        if canMergePendingIntoCurrent {
-                            Button("和待合并照片放到同一组") {
-                                library.mergePendingGroup(into: bundle.id)
-                            }
-                            .buttonStyle(.borderedProminent)
-
-                            Button("改成待合并照片") {
-                                library.togglePendingGroupMergeSource(for: bundle.id)
-                            }
-                            .buttonStyle(.bordered)
-                        } else {
-                            Button(isPendingMergeSource ? "取消待合并" : "设为待合并照片") {
-                                library.togglePendingGroupMergeSource(for: bundle.id)
-                            }
-                            .buttonStyle(.bordered)
-                        }
-                    }
-
-                    if relatedBundles.count > 1 {
-                        Button("在擂台比较这组") {
-                            library.openArena(for: bundle.id)
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
-
-                    HStack(spacing: 8) {
-                        Button("移出当前相似组") {
-                            library.splitBundleFromGroup(bundle.id)
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(!canSplitFromGroup)
-
-                        if relatedBundles.count > 1 {
-                            Button(bundle.isManuallyGrouped ? "把这组全部拆开" : "忽略这次自动分组") {
-                                library.ignoreRecognizedGroup(for: bundle.id)
-                            }
-                            .buttonStyle(.bordered)
-                        }
-
-                        Button("恢复自动分组") {
-                            library.restoreRecognizedGrouping(for: bundle.id)
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(!bundle.isManuallyGrouped)
+                        .padding(.top, 8)
                     }
                 }
             }
@@ -545,7 +457,7 @@ private struct BundleInspectorContent: View {
 
             InspectorCard {
                 VStack(alignment: .leading, spacing: 12) {
-                    InspectorSectionTitle("废片提示")
+                    InspectorSectionTitle("提醒")
 
                     if displayedIssues.isEmpty {
                         Text(emptyIssueMessage)
@@ -554,14 +466,8 @@ private struct BundleInspectorContent: View {
                     } else {
                         ForEach(displayedIssues) { issue in
                             VStack(alignment: .leading, spacing: 6) {
-                                HStack(alignment: .top) {
-                                    Text(issue.summary)
-                                        .font(.callout.weight(.semibold))
-                                    Spacer()
-                                    Text("把握度 \(Int((issue.confidence * 100).rounded()))%")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
+                                Text(issue.summary)
+                                    .font(.callout.weight(.semibold))
 
                                 Text(issue.detail)
                                     .font(.caption)
@@ -615,41 +521,145 @@ private struct BundleInspectorContent: View {
             }
 
             InspectorCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    InspectorSectionTitle("文件明细")
+                DisclosureGroup(isExpanded: $showsBasicInfo) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        InspectorFactRow(title: "代表文件", value: primaryFileName)
+                        InspectorFactRow(title: "主要格式", value: primaryFormatSummary)
+                        InspectorFactRow(title: "主要尺寸", value: primarySizeSummary)
+                        InspectorFactRow(title: "拍摄时间", value: bundle.capturedAtTitle)
+                        InspectorFactRow(title: "拍摄设备", value: bundle.deviceTitle)
+                        InspectorFactRow(title: "地点线索", value: bundle.locationTitle)
+                        InspectorFactRow(title: "总大小", value: bundle.totalByteSizeTitle)
+                        InspectorFactRow(title: "来源文件夹", value: folderName)
+                        InspectorFactRow(title: "文件关系", value: relationSummary)
+                        InspectorFactRow(
+                            title: "所在相似组",
+                            value: relatedBundles.count > 1
+                                ? "同一瞬间里共 \(relatedBundles.count) 张候选"
+                                : "当前单独成组"
+                        )
+                    }
+                    .padding(.top, 10)
+                } label: {
+                    InspectorSectionTitle("照片信息")
+                }
+            }
 
-                    ForEach(sortedFiles) { file in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(alignment: .top) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(file.fileName)
-                                        .font(.callout.weight(.medium))
-                                        .textSelection(.enabled)
-                                    Text(file.url.path)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .textSelection(.enabled)
+            InspectorCard {
+                DisclosureGroup(isExpanded: $showsGroupingTools) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 8) {
+                            InspectorStatusChip(title: groupingStateTitle)
+
+                            if relatedBundles.count > 1 {
+                                InspectorStatusChip(title: "当前组 \(relatedBundles.count) 张")
+                            } else {
+                                InspectorStatusChip(title: "当前单独成组")
+                            }
+                        }
+
+                        Text(groupingDescription)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+
+                        if let pendingMergeHint {
+                            Text(pendingMergeHint)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        HStack(spacing: 8) {
+                            if canMergePendingIntoCurrent {
+                                Button("和待合并照片放到同一组") {
+                                    library.mergePendingGroup(into: bundle.id)
                                 }
+                                .buttonStyle(.borderedProminent)
 
-                                Spacer()
+                                Button("改成待合并照片") {
+                                    library.togglePendingGroupMergeSource(for: bundle.id)
+                                }
+                                .buttonStyle(.bordered)
+                            } else {
+                                Button(isPendingMergeSource ? "取消待合并" : "设为待合并照片") {
+                                    library.togglePendingGroupMergeSource(for: bundle.id)
+                                }
+                                .buttonStyle(.bordered)
+                            }
+                        }
 
-                                VStack(alignment: .trailing, spacing: 4) {
-                                    Text(file.kind.title)
-                                        .font(.caption.weight(.semibold))
-                                    if let pixelSizeTitle = file.pixelSizeTitle {
-                                        Text(pixelSizeTitle)
+                        if relatedBundles.count > 1 {
+                            Button("在擂台比较这组") {
+                                library.openArena(for: bundle.id)
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+
+                        HStack(spacing: 8) {
+                            Button("移出当前相似组") {
+                                library.splitBundleFromGroup(bundle.id)
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(!canSplitFromGroup)
+
+                            if relatedBundles.count > 1 {
+                                Button(bundle.isManuallyGrouped ? "把这组全部拆开" : "忽略这次自动分组") {
+                                    library.ignoreRecognizedGroup(for: bundle.id)
+                                }
+                                .buttonStyle(.bordered)
+                            }
+
+                            Button("恢复自动分组") {
+                                library.restoreRecognizedGrouping(for: bundle.id)
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(!bundle.isManuallyGrouped)
+                        }
+                    }
+                    .padding(.top, 10)
+                } label: {
+                    InspectorSectionTitle("分组修正")
+                }
+            }
+
+            InspectorCard {
+                DisclosureGroup(isExpanded: $showsFileDetails) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(sortedFiles) { file in
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(alignment: .top) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(file.fileName)
+                                            .font(.callout.weight(.medium))
+                                            .textSelection(.enabled)
+                                        Text(file.url.path)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                            .textSelection(.enabled)
+                                    }
+
+                                    Spacer()
+
+                                    VStack(alignment: .trailing, spacing: 4) {
+                                        Text(file.kind.title)
+                                            .font(.caption.weight(.semibold))
+                                        if let pixelSizeTitle = file.pixelSizeTitle {
+                                            Text(pixelSizeTitle)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        Text(file.byteSizeTitle)
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                     }
-                                    Text(file.byteSizeTitle)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
                                 }
                             }
+                            .padding(10)
+                            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         }
-                        .padding(10)
-                        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
+                    .padding(.top, 10)
+                } label: {
+                    InspectorSectionTitle("文件明细")
                 }
             }
         }
