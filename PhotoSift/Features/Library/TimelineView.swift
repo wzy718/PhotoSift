@@ -5,6 +5,7 @@ struct TimelineView: View {
     @State private var filter: TimelineFilter = .all
     @State private var sortOrder: TimelineSortOrder = .newestFirst
     @State private var thumbnailDensity: Double = 0.45
+    @State private var preparedProjectID: UUID?
 
     private var filteredBundles: [PhotoBundle] {
         timelineSortedBundles(from: library.bundles.filter(matchesFilter))
@@ -120,6 +121,19 @@ struct TimelineView: View {
             }
         }
         .navigationTitle("时间线")
+        .onAppear {
+            syncSelectionToVisibleTimelineIfNeeded()
+        }
+        .onChange(of: library.currentProjectID) {
+            preparedProjectID = nil
+            syncSelectionToVisibleTimelineIfNeeded()
+        }
+        .onChange(of: library.bundles.count) {
+            syncSelectionToVisibleTimelineIfNeeded()
+        }
+        .onChange(of: filter) {
+            syncSelectionToVisibleTimelineIfNeeded()
+        }
     }
 
     private var timelineControlBar: some View {
@@ -208,6 +222,36 @@ struct TimelineView: View {
                 return !library.visibleIssues(for: $0).isEmpty
             }
         }.count
+    }
+
+    private func syncSelectionToVisibleTimelineIfNeeded() {
+        guard !library.bundles.isEmpty else {
+            preparedProjectID = nil
+            library.selectBundle(nil)
+            return
+        }
+
+        guard let firstVisibleID = daySections.first?.bundles.first?.id else {
+            library.selectBundle(nil)
+            return
+        }
+
+        let isNewProjectContext = preparedProjectID != library.currentProjectID
+        let visibleIDs = Set(filteredBundles.map(\.id))
+
+        if isNewProjectContext {
+            preparedProjectID = library.currentProjectID
+            if library.selectedBundleID != firstVisibleID {
+                library.selectBundle(firstVisibleID)
+            }
+            return
+        }
+
+        if let selectedBundleID = library.selectedBundleID, visibleIDs.contains(selectedBundleID) {
+            return
+        }
+
+        library.selectBundle(firstVisibleID)
     }
 
     private func deviceSummary(for bundles: [PhotoBundle]) -> String {

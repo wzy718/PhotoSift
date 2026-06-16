@@ -209,7 +209,7 @@ struct AppShellView: View {
     }
 
     private var globalFeedback: ActionFeedback? {
-        guard currentTab != .trash else { return nil }
+        guard currentTab == .project else { return nil }
         return library.actionFeedback
     }
 
