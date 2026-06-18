@@ -98,10 +98,40 @@ struct PhotoBundleCard: View {
         let parts: [String?] = [
             timeText,
             bundle.cameraModel == nil ? nil : bundle.deviceTitle,
-            bundle.hasRaw ? "RAW" : nil
+            fileFormatSummary
         ]
 
         return parts.compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var fileFormatSummary: String? {
+        guard bundle.files.count > 1 else { return nil }
+
+        let parts = [
+            primaryDisplayFormatTitle,
+            bundle.hasRaw ? "RAW" : nil,
+            bundle.hasSidecar ? "XMP" : nil,
+            bundle.files.contains(where: { $0.kind == .video }) ? "视频" : nil
+        ]
+        .compactMap { $0 }
+
+        guard !parts.isEmpty else { return nil }
+        return parts.joined(separator: " + ")
+    }
+
+    private var primaryDisplayFormatTitle: String? {
+        guard let displayFile = bundle.preferredDisplayFile else { return nil }
+
+        let ext = displayFile.url.pathExtension.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+
+        switch ext {
+        case "":
+            return "JPG"
+        case "JPEG":
+            return "JPG"
+        default:
+            return ext
+        }
     }
 
     private var metaSummary: String? {
