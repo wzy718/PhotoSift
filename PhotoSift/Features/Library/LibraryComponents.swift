@@ -218,9 +218,15 @@ struct PhotoBundleCard: View {
         .padding(10)
         .background(cardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .onTapGesture {
-            onSelect?()
-        }
+        .gesture(
+            TapGesture(count: 2)
+                .onEnded {
+                    library.openPreview(for: bundle.id)
+                }
+                .exclusively(before: TapGesture().onEnded {
+                    onSelect?()
+                })
+        )
         .onHover { hovering in
             isHovering = hovering
         }
@@ -349,12 +355,17 @@ private struct CompactIssueCountBadge: View {
     let count: Int
 
     var body: some View {
-        Text("!\(count)")
-            .font(.caption2.weight(.bold))
+        HStack(spacing: 4) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.caption2.weight(.bold))
+            Text("\(count)")
+                .font(.caption2.weight(.bold))
+        }
             .padding(.horizontal, 7)
             .padding(.vertical, 5)
             .foregroundStyle(Color.orange)
             .background(Color.orange.opacity(0.14), in: Capsule())
+            .help(count == 1 ? "这张照片有 1 条提示" : "这张照片有 \(count) 条提示")
     }
 }
 
