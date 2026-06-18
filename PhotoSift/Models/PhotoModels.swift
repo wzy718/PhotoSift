@@ -798,6 +798,17 @@ enum ScanPerformanceMode: String, CaseIterable, Identifiable, Hashable, Codable 
             return 60
         }
     }
+
+    var projectPersistenceMinimumInterval: TimeInterval {
+        switch self {
+        case .powerSaving:
+            return 2.5
+        case .balanced:
+            return 1.5
+        case .highSpeed:
+            return 1.0
+        }
+    }
 }
 
 enum ShortcutAction: String, CaseIterable, Identifiable, Hashable, Codable {

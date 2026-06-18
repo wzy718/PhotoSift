@@ -5,10 +5,13 @@ struct TimelineView: View {
     @State private var filter: TimelineFilter = .all
     @State private var sortOrder: TimelineSortOrder = .newestFirst
     @State private var thumbnailDensity: Double = 0.45
-    @State private var preparedProjectID: UUID?
 
     private var filteredBundles: [PhotoBundle] {
         timelineSortedBundles(from: library.bundles.filter(matchesFilter))
+    }
+
+    private var visibleBundleIDs: [PhotoBundle.ID] {
+        filteredBundles.map(\.id)
     }
 
     private var daySections: [TimelineDaySection] {
@@ -125,13 +128,10 @@ struct TimelineView: View {
             syncSelectionToVisibleTimelineIfNeeded()
         }
         .onChange(of: library.currentProjectID) {
-            preparedProjectID = nil
+            library.preparedTimelineProjectID = nil
             syncSelectionToVisibleTimelineIfNeeded()
         }
-        .onChange(of: library.bundles.count) {
-            syncSelectionToVisibleTimelineIfNeeded()
-        }
-        .onChange(of: filter) {
+        .onChange(of: visibleBundleIDs) {
             syncSelectionToVisibleTimelineIfNeeded()
         }
     }
@@ -177,14 +177,6 @@ struct TimelineView: View {
                 }
 
                 Spacer(minLength: 12)
-
-                Button {
-                    library.toggleInspectorVisibility()
-                } label: {
-                    Label(library.isInspectorVisible ? "收起信息" : "信息", systemImage: "sidebar.right")
-                }
-                .buttonStyle(.bordered)
-                .keyboardShortcut("i", modifiers: [])
             }
         }
         .padding(.horizontal, 18)
@@ -226,21 +218,21 @@ struct TimelineView: View {
 
     private func syncSelectionToVisibleTimelineIfNeeded() {
         guard !library.bundles.isEmpty else {
-            preparedProjectID = nil
+            library.preparedTimelineProjectID = nil
             library.selectBundle(nil)
             return
         }
 
-        guard let firstVisibleID = daySections.first?.bundles.first?.id else {
+        guard let firstVisibleID = visibleBundleIDs.first else {
             library.selectBundle(nil)
             return
         }
 
-        let isNewProjectContext = preparedProjectID != library.currentProjectID
-        let visibleIDs = Set(filteredBundles.map(\.id))
+        let isNewProjectContext = library.preparedTimelineProjectID != library.currentProjectID
+        let visibleIDs = Set(visibleBundleIDs)
 
         if isNewProjectContext {
-            preparedProjectID = library.currentProjectID
+            library.preparedTimelineProjectID = library.currentProjectID
             if library.selectedBundleID != firstVisibleID {
                 library.selectBundle(firstVisibleID)
             }

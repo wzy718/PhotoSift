@@ -6,7 +6,6 @@ struct AppShellView: View {
     @State private var selection: AppTab? = .project
     @State private var isDropTargeted = false
     @State private var showsClearConfirmation = false
-    @State private var hasAutoOpenedWorkTab = false
 
     var body: some View {
         NavigationSplitView {
@@ -36,13 +35,9 @@ struct AppShellView: View {
                 ScanStatusFooter(
                     state: library.scanState,
                     count: library.bundles.count,
-                    skippedCount: library.skippedFileCount,
-                    skippedSummaryText: library.skippedFileSummaryText,
                     visitedCount: library.visitedFileCount,
                     importedCount: library.importedFileCount,
                     issueBundleCount: library.stats.issueBundleCount,
-                    issueCount: library.stats.issueCount,
-                    selectedTitle: library.selectedBundle?.title,
                     currentFolderName: library.currentScanningFolderName,
                     hasPausedScan: library.hasPausedScan
                 )
@@ -109,19 +104,36 @@ struct AppShellView: View {
                     }
                     .disabled(!library.canExportLibrary)
 
-                    Button {
-                        library.closeCurrentProject()
-                    } label: {
-                        Label("关闭", systemImage: "xmark.circle")
+                    if supportsInspectorPanel {
+                        Button {
+                            library.toggleInspectorVisibility()
+                        } label: {
+                            Label(library.isInspectorVisible ? "收起信息" : "信息", systemImage: "sidebar.right")
+                        }
+                        .keyboardShortcut("i", modifiers: [])
                     }
-                    .disabled(!library.canCloseCurrentProject)
 
-                    Button {
-                        showsClearConfirmation = true
-                    } label: {
-                        Label("清空", systemImage: "trash")
+                    if library.canCloseCurrentProject || library.canClearCurrentProject {
+                        Menu {
+                            if library.canCloseCurrentProject {
+                                Button {
+                                    library.closeCurrentProject()
+                                } label: {
+                                    Label("关闭当前项目", systemImage: "xmark.circle")
+                                }
+                            }
+
+                            if library.canClearCurrentProject {
+                                Button(role: .destructive) {
+                                    showsClearConfirmation = true
+                                } label: {
+                                    Label("清空当前项目", systemImage: "trash")
+                                }
+                            }
+                        } label: {
+                            Label("项目", systemImage: "ellipsis.circle")
+                        }
                     }
-                    .disabled(!library.canClearCurrentProject)
                 }
             }
         }
@@ -142,27 +154,19 @@ struct AppShellView: View {
         .onChange(of: library.tabNavigationRequestID) {
             if let requestedTab = library.requestedTab {
                 selection = requestedTab
-                if requestedTab != .project {
-                    hasAutoOpenedWorkTab = true
-                }
             }
         }
         .onChange(of: library.currentProjectID) {
-            hasAutoOpenedWorkTab = false
             library.setInspectorVisibility(false)
 
             if library.currentProjectID == nil {
                 selection = .project
-                return
             }
-
-            autoOpenRecommendedTabIfNeeded()
         }
         .onChange(of: library.bundles.count) {
             if library.bundles.isEmpty {
                 library.setInspectorVisibility(false)
             }
-            autoOpenRecommendedTabIfNeeded()
         }
         .alert("确认清空当前项目？", isPresented: $showsClearConfirmation) {
             Button("清空项目", role: .destructive) {
@@ -287,19 +291,9 @@ struct AppShellView: View {
             )
         }
     }
-
-    private func autoOpenRecommendedTabIfNeeded() {
-        guard !hasAutoOpenedWorkTab else { return }
-        guard !library.bundles.isEmpty else { return }
-
-        selection = library.recommendedLandingTab
-        hasAutoOpenedWorkTab = true
-    }
-
     private func selectSidebarTab(_ tab: AppTab) {
         guard selection != tab else { return }
         selection = tab
-        hasAutoOpenedWorkTab = true
     }
 }
 
@@ -334,80 +328,88 @@ private struct SidebarTabRow: View {
 private struct ScanStatusFooter: View {
     let state: ScanState
     let count: Int
-    let skippedCount: Int
-    let skippedSummaryText: String?
     let visitedCount: Int
     let importedCount: Int
     let issueBundleCount: Int
-    let issueCount: Int
-    let selectedTitle: String?
     let currentFolderName: String?
     let hasPausedScan: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Image(systemName: state.iconName)
                     .foregroundStyle(state.tint)
                 Text(state.title)
                     .font(.callout)
                     .lineLimit(1)
+
+                Spacer(minLength: 0)
+
+                if state.isScanning {
+                    ProgressView()
+                        .controlSize(.small)
+                }
             }
 
-            Text("\(count) 个照片单元")
+            Text(summaryLine)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
 
-            if visitedCount > 0 || importedCount > 0 {
-                Text("已扫 \(visitedCount) 个文件 · 识别 \(importedCount) 个可用文件")
+            if let detailLine {
+                Text(detailLine)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
-            }
-
-            if issueBundleCount > 0 {
-                Text("\(issueBundleCount) 组照片带提示 · 共 \(issueCount) 条")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-
-            if let selectedTitle {
-                Text("当前选中：\(selectedTitle)")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-
-            if skippedCount > 0 {
-                Text("跳过 \(skippedCount) 个不支持文件")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-
-                if let skippedSummaryText {
-                    Text("主要跳过：\(skippedSummaryText)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
-            }
-
-            if state.isScanning {
-                if let currentFolderName {
-                    Text("当前：\(currentFolderName)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-
-                ProgressView()
-                    .controlSize(.small)
-            } else if hasPausedScan {
-                Text("可以继续从上次停下的位置往后扫。")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
             }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.bar)
+    }
+
+    private var summaryLine: String {
+        guard count > 0 else {
+            if importedCount > 0 {
+                return "已整理出 \(importedCount) 个可用文件"
+            }
+
+            if visitedCount > 0 {
+                return "已扫 \(visitedCount) 个文件"
+            }
+
+            return "导入文件夹后开始整理"
+        }
+
+        if issueBundleCount > 0 {
+            return "\(count) 组照片 · \(issueBundleCount) 组有提示"
+        }
+
+        return "\(count) 组照片"
+    }
+
+    private var detailLine: String? {
+        if state.isScanning {
+            if let currentFolderName, !currentFolderName.isEmpty {
+                return "正在扫描 \(currentFolderName)"
+            }
+
+            if visitedCount > 0 || importedCount > 0 {
+                return "已扫 \(visitedCount) 个文件 · 识别 \(importedCount) 个可用文件"
+            }
+
+            return "正在准备扫描"
+        }
+
+        if hasPausedScan {
+            return "已暂停，可以从上次停下的位置继续。"
+        }
+
+        if visitedCount > 0 || importedCount > 0 {
+            return "已扫 \(visitedCount) 个文件 · 识别 \(importedCount) 个可用文件"
+        }
+
+        return nil
     }
 }
 

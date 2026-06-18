@@ -174,20 +174,8 @@ struct ArenaView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(usesManualComparePair ? "手动对比" : "快速比较")
                         .font(.title2.weight(.semibold))
-                    Text(usesManualComparePair ? "这两张是你手动加入对比的，适合跨组复核或细看取舍。" : "从同一瞬间里先选出更值得保留的一张。")
+                    Text(usesManualComparePair ? "这两张是你手动挑出来复看的。" : "先从这一组里选出更值得保留的一张。")
                         .foregroundStyle(.secondary)
-                    Text("方向键或 A / D 直接选左右；P / X / 数字键仍会作用到当前高亮的这张。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(contextSummary)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-
-                    if let recommendationSummary {
-                        Label(recommendationSummary, systemImage: "sparkles")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
                 }
 
                 Spacer()
@@ -216,6 +204,15 @@ struct ArenaView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                }
+            }
+
+            HStack(spacing: 8) {
+                ArenaSummaryBadge(title: usesManualComparePair ? "当前对比" : "当前小组", detail: contextSummary)
+                ArenaSummaryBadge(title: "快捷键", detail: "A / D 或方向键选左右，P / X / 1-5 直接打标")
+
+                if let recommendationSummary {
+                    ArenaSummaryBadge(title: "推荐", detail: recommendationSummary)
                 }
             }
 
@@ -585,6 +582,27 @@ private struct ArenaCandidateView: View {
 #Preview {
     ArenaView()
         .environment(PhotoLibraryStore.preview)
+}
+
+private struct ArenaSummaryBadge: View {
+    let title: String
+    let detail: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Text(detail)
+                .font(.caption)
+                .foregroundStyle(.primary)
+                .lineLimit(2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
 }
 
 private extension ArenaView {

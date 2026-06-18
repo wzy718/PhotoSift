@@ -285,30 +285,33 @@ private struct MomentModeGuideBanner: View {
     let secondaryAction: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title)
-                .font(.title3.weight(.semibold))
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(title)
+                        .font(.title3.weight(.semibold))
 
-            Text(message)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-
-            Text(detail)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            Text("想手动拆组、合组，或把某条提示标成误判时，直接右键照片卡片就行。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            HStack(spacing: 10) {
-                Button(primaryActionTitle, action: primaryAction)
-                    .buttonStyle(.borderedProminent)
-
-                if let secondaryActionTitle, let secondaryAction {
-                    Button(secondaryActionTitle, action: secondaryAction)
-                        .buttonStyle(.bordered)
+                    Text(message)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
+
+                Spacer(minLength: 12)
+
+                HStack(spacing: 10) {
+                    Button(primaryActionTitle, action: primaryAction)
+                        .buttonStyle(.borderedProminent)
+
+                    if let secondaryActionTitle, let secondaryAction {
+                        Button(secondaryActionTitle, action: secondaryAction)
+                            .buttonStyle(.bordered)
+                    }
+                }
+            }
+
+            HStack(spacing: 8) {
+                GuideBadge(title: "当前提示", detail: detail)
+                GuideBadge(title: "右键照片", detail: "拆组、合组、标记误判")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -320,4 +323,23 @@ private struct MomentModeGuideBanner: View {
 #Preview {
     MomentGroupsView()
         .environment(PhotoLibraryStore.preview)
+}
+
+private struct GuideBadge: View {
+    let title: String
+    let detail: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Text(detail)
+                .font(.caption)
+                .foregroundStyle(.primary)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
 }

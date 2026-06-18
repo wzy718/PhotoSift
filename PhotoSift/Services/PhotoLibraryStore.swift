@@ -262,6 +262,7 @@ final class PhotoLibraryStore {
     @ObservationIgnored private var unavailableProjectFolderReasons: [UUID: ProjectFolderUnavailableReason]
     @ObservationIgnored private var hasAttemptedInitialRestore: Bool
     @ObservationIgnored private var bundleCullingUndoStack: [BundleCullingUndoEntry]
+    @ObservationIgnored private var lastProjectPersistenceAt: Date?
 
     var currentProjectID: UUID?
     var currentProjectFolders: [PersistedProjectFolder]
@@ -291,6 +292,7 @@ final class PhotoLibraryStore {
     var projectMode: ProjectMode
     var defaultProjectMode: ProjectMode
     var projectSnapshotSavedAt: Date?
+    var preparedTimelineProjectID: UUID?
     var recentProjects: [RecentProjectStatus]
     var scanPerformanceMode: ScanPerformanceMode
     var thumbnailCacheLocation: ThumbnailCacheLocation
@@ -329,6 +331,7 @@ final class PhotoLibraryStore {
         self.unavailableProjectFolderReasons = [:]
         self.hasAttemptedInitialRestore = false
         self.bundleCullingUndoStack = []
+        self.lastProjectPersistenceAt = nil
         self.currentProjectID = nil
         self.currentProjectFolders = []
         self.bundles = bundles
@@ -360,6 +363,7 @@ final class PhotoLibraryStore {
         self.projectMode = storedDefaultProjectMode
         self.defaultProjectMode = storedDefaultProjectMode
         self.projectSnapshotSavedAt = nil
+        self.preparedTimelineProjectID = nil
         self.recentProjects = initialRecentProjects
         self.scanPerformanceMode = ScanPerformanceMode(
             rawValue: UserDefaults.standard.string(forKey: PreferenceKey.scanPerformanceMode) ?? ""
@@ -1112,6 +1116,8 @@ final class PhotoLibraryStore {
         projectMode = defaultProjectMode
         resetProjectScopedPreferences()
         projectSnapshotSavedAt = nil
+        preparedTimelineProjectID = nil
+        lastProjectPersistenceAt = nil
         lastTrashOperation = nil
         latestLoggedTrashOperation = nil
         lastTrashFailureSnapshot = nil
@@ -2093,7 +2099,10 @@ final class PhotoLibraryStore {
                         if pendingScanTermination == nil {
                             scanState = .scanning("正在扫描 \(progress.currentFolderName)")
                         }
-                        persistCurrentProject()
+                        persistCurrentProject(
+                            minimumInterval: scanPerformanceMode.projectPersistenceMinimumInterval,
+                            shouldRefreshRecentProjects: false
+                        )
 
                     case let .finished(result):
                         bundles = mergeScannedBundles(result.bundles, into: bundles)
@@ -2204,6 +2213,8 @@ final class PhotoLibraryStore {
         lastScanFailureMessage = nil
         releaseFolderAccess()
         latestLoggedTrashOperation = nil
+        preparedTimelineProjectID = nil
+        lastProjectPersistenceAt = nil
     }
 
     private func refreshRecentProjects() {
@@ -2238,6 +2249,8 @@ final class PhotoLibraryStore {
         isExportSheetPresented = false
         projectMode = restored.snapshot.projectMode
         projectSnapshotSavedAt = restored.snapshot.savedAt
+        preparedTimelineProjectID = nil
+        lastProjectPersistenceAt = restored.snapshot.savedAt
         rawDeletionPolicy = restored.snapshot.rawDeletionPolicy
         savesTrashLog = restored.snapshot.savesTrashLog
         enabledIssueKinds = Set(restored.snapshot.enabledIssueKinds)
@@ -2393,8 +2406,19 @@ final class PhotoLibraryStore {
         return details
     }
 
-    private func persistCurrentProject() {
+    private func persistCurrentProject(
+        minimumInterval: TimeInterval? = nil,
+        shouldRefreshRecentProjects: Bool = true
+    ) {
         guard !currentProjectFolders.isEmpty else { return }
+
+        let savedAt = Date()
+
+        if let minimumInterval,
+           let lastProjectPersistenceAt,
+           savedAt.timeIntervalSince(lastProjectPersistenceAt) < minimumInterval {
+            return
+        }
 
         let projectID = currentProjectID ?? UUID()
         currentProjectID = projectID
@@ -2416,13 +2440,16 @@ final class PhotoLibraryStore {
             lastTrashOperation: lastTrashOperation,
             lastExportRequest: lastExportRequest,
             lastExportResult: lastExportResult,
-            savedAt: Date()
+            savedAt: savedAt
         )
 
         do {
             try projectPersistence.save(snapshot: snapshot)
             projectSnapshotSavedAt = snapshot.savedAt
-            refreshRecentProjects()
+            lastProjectPersistenceAt = snapshot.savedAt
+            if shouldRefreshRecentProjects {
+                refreshRecentProjects()
+            }
             lastProjectPersistenceError = nil
         } catch {
             lastProjectPersistenceError = error.localizedDescription
