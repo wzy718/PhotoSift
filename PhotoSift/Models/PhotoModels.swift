@@ -788,6 +788,17 @@ enum ScanPerformanceMode: String, CaseIterable, Identifiable, Hashable, Codable 
         }
     }
 
+    var analysisBatchSize: Int {
+        switch self {
+        case .powerSaving:
+            return 1
+        case .balanced:
+            return 3
+        case .highSpeed:
+            return 6
+        }
+    }
+
     var progressEmitEveryVisitedFiles: Int {
         switch self {
         case .powerSaving:

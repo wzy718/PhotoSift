@@ -71,7 +71,7 @@ struct AppShellView: View {
                     } label: {
                         Label("导入", systemImage: "folder.badge.plus")
                     }
-                    .disabled(library.scanState.isScanning)
+                    .disabled(library.hasRunningScan)
 
                     if library.canRescanCurrentProject {
                         Button {

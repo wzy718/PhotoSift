@@ -52,13 +52,21 @@ struct ScanResumeState: Equatable {
 }
 
 struct ScanProgress: Equatable {
+    var stage: ScanStage
     var currentFolderName: String
     var bundles: [PhotoBundle]
     var visitedFileCount: Int
     var skippedFileCount: Int
     var importedFileCount: Int
     var skippedFileTypeCounts: [String: Int]
+    var analyzedDisplayCount: Int
+    var totalDisplayCount: Int
     var checkpoint: ScanCheckpoint
+}
+
+enum ScanStage: Equatable {
+    case discovering
+    case analyzing
 }
 
 enum ScanEvent {
@@ -67,11 +75,13 @@ enum ScanEvent {
 }
 
 struct ScanResult: Equatable {
+    var analyzedDisplayCount: Int
     var bundles: [PhotoBundle]
     var skippedFileCount: Int
     var visitedFileCount: Int
     var importedFileCount: Int
     var skippedFileTypeCounts: [String: Int]
+    var totalDisplayCount: Int
 }
 
 private struct PendingSupportedFile {
@@ -97,7 +107,9 @@ struct FileScanService {
                 var skippedFileTypeCounts = resumeState?.checkpoint.skippedFileTypeCounts ?? [:]
                 var folderStates = initialFolderStates(for: folders, resumeState: resumeState)
                 var currentFolderName = folders.first?.displayName ?? "照片"
+                var currentStage: ScanStage = .discovering
                 var pendingVisitedSinceLastEmit = 0
+                var analyzedDisplayCount = initialFiles.filter { $0.kind == .display && $0.visualHash != nil }.count
                 let emitEveryVisitedFiles = performanceMode.progressEmitEveryVisitedFiles
 
                 func makeCheckpoint() -> ScanCheckpoint {
@@ -113,13 +125,18 @@ struct FileScanService {
                 }
 
                 func makeProgress() -> ScanProgress {
-                    ScanProgress(
+                    let totalDisplayCount = collectedFiles.filter { $0.kind == .display }.count
+
+                    return ScanProgress(
+                        stage: currentStage,
                         currentFolderName: currentFolderName,
                         bundles: PhotoBundleBuilder.makeBundles(from: collectedFiles),
                         visitedFileCount: visitedFileCount,
                         skippedFileCount: skippedFileCount,
                         importedFileCount: collectedFiles.count,
                         skippedFileTypeCounts: skippedFileTypeCounts,
+                        analyzedDisplayCount: analyzedDisplayCount,
+                        totalDisplayCount: totalDisplayCount,
                         checkpoint: makeCheckpoint()
                     )
                 }
@@ -180,7 +197,10 @@ struct FileScanService {
 
                             let batch = pendingSupportedFiles
                             pendingSupportedFiles.removeAll(keepingCapacity: true)
-                            let metadataSnapshots = try await loadMetadataSnapshots(for: batch)
+                            let metadataSnapshots = try await loadMetadataSnapshots(
+                                for: batch,
+                                analysisMode: .basic
+                            )
 
                             for item in batch {
                                 try Task.checkCancellation()
@@ -217,6 +237,10 @@ struct FileScanService {
                                             unclearFaceCount: metadata.unclearFaceCount
                                         )
                                     )
+
+                                    if item.kind == .display, metadata.visualHash != nil {
+                                        analyzedDisplayCount += 1
+                                    }
                                 }
 
                                 emitProgress()
@@ -277,12 +301,65 @@ struct FileScanService {
                         emitProgress(force: true)
                     }
 
+                    currentStage = .analyzing
+                    let pendingAnalysisFiles = collectedFiles.filter {
+                        $0.kind == .display && $0.visualHash == nil
+                    }
+
+                    if !pendingAnalysisFiles.isEmpty {
+                        continuation.yield(.progress(makeProgress()))
+                    }
+
+                    let analysisBatchSize = max(performanceMode.analysisBatchSize, 1)
+                    var nextAnalysisIndex = 0
+
+                    while nextAnalysisIndex < pendingAnalysisFiles.count {
+                        try Task.checkCancellation()
+
+                        let batch = Array(
+                            pendingAnalysisFiles[nextAnalysisIndex..<min(nextAnalysisIndex + analysisBatchSize, pendingAnalysisFiles.count)]
+                        )
+                        let metadataSnapshots = try await loadMetadataSnapshots(
+                            for: batch.map {
+                                PendingSupportedFile(
+                                    fileURL: $0.url,
+                                    fileSize: Int($0.byteSize),
+                                    modifiedAt: $0.modifiedAt,
+                                    kind: $0.kind
+                                )
+                            },
+                            analysisMode: .detailed
+                        )
+
+                        for file in batch {
+                            guard let fileIndex = collectedFiles.firstIndex(where: { $0.url.path == file.url.path }) else {
+                                continue
+                            }
+
+                            let previousFile = collectedFiles[fileIndex]
+                            let snapshot = metadataSnapshots[file.url.path]
+                            collectedFiles[fileIndex] = mergedDetailedMetadata(
+                                for: previousFile,
+                                snapshot: snapshot
+                            )
+                        }
+
+                        analyzedDisplayCount = min(
+                            analyzedDisplayCount + batch.count,
+                            collectedFiles.filter { $0.kind == .display }.count
+                        )
+                        nextAnalysisIndex += batch.count
+                        continuation.yield(.progress(makeProgress()))
+                    }
+
                     let result = ScanResult(
+                        analyzedDisplayCount: analyzedDisplayCount,
                         bundles: PhotoBundleBuilder.makeBundles(from: collectedFiles),
                         skippedFileCount: skippedFileCount,
                         visitedFileCount: visitedFileCount,
                         importedFileCount: collectedFiles.count,
-                        skippedFileTypeCounts: skippedFileTypeCounts
+                        skippedFileTypeCounts: skippedFileTypeCounts,
+                        totalDisplayCount: collectedFiles.filter { $0.kind == .display }.count
                     )
 
                     continuation.yield(.finished(result))
@@ -303,7 +380,8 @@ struct FileScanService {
 }
 
 private func loadMetadataSnapshots(
-    for pendingFiles: [PendingSupportedFile]
+    for pendingFiles: [PendingSupportedFile],
+    analysisMode: PhotoMetadataAnalysisMode
 ) async throws -> [String: PhotoMetadataSnapshot] {
     try Task.checkCancellation()
 
@@ -313,7 +391,8 @@ private func loadMetadataSnapshots(
                 let metadata = PhotoMetadataReader.read(
                     from: item.fileURL,
                     kind: item.kind,
-                    fallbackModifiedAt: item.modifiedAt
+                    fallbackModifiedAt: item.modifiedAt,
+                    analysisMode: analysisMode
                 )
                 return (item.fileURL.path, metadata)
             }
@@ -325,6 +404,35 @@ private func loadMetadataSnapshots(
         }
         return snapshots
     }
+}
+
+private func mergedDetailedMetadata(
+    for file: PhotoFile,
+    snapshot: PhotoMetadataSnapshot?
+) -> PhotoFile {
+    guard let snapshot else { return file }
+
+    return PhotoFile(
+        url: file.url,
+        kind: file.kind,
+        byteSize: file.byteSize,
+        modifiedAt: file.modifiedAt,
+        capturedAt: snapshot.capturedAt ?? file.capturedAt,
+        cameraModel: snapshot.cameraModel ?? file.cameraModel,
+        pixelWidth: snapshot.pixelWidth ?? file.pixelWidth,
+        pixelHeight: snapshot.pixelHeight ?? file.pixelHeight,
+        gpsLatitude: snapshot.gpsLatitude ?? file.gpsLatitude,
+        gpsLongitude: snapshot.gpsLongitude ?? file.gpsLongitude,
+        visualHash: snapshot.visualHash ?? file.visualHash,
+        averageLuminance: snapshot.averageLuminance ?? file.averageLuminance,
+        averageSaturation: snapshot.averageSaturation ?? file.averageSaturation,
+        brightPixelRatio: snapshot.brightPixelRatio ?? file.brightPixelRatio,
+        darkPixelRatio: snapshot.darkPixelRatio ?? file.darkPixelRatio,
+        edgeStrength: snapshot.edgeStrength ?? file.edgeStrength,
+        detectedFaceCount: snapshot.detectedFaceCount ?? file.detectedFaceCount,
+        closedEyeFaceCount: snapshot.closedEyeFaceCount ?? file.closedEyeFaceCount,
+        unclearFaceCount: snapshot.unclearFaceCount ?? file.unclearFaceCount
+    )
 }
 
 private func deduplicatedFiles(from files: [PhotoFile]) -> [PhotoFile] {
@@ -1000,8 +1108,18 @@ private struct PhotoMetadataSnapshot {
     }
 }
 
+private enum PhotoMetadataAnalysisMode {
+    case basic
+    case detailed
+}
+
 private enum PhotoMetadataReader {
-    static func read(from url: URL, kind: PhotoFileKind, fallbackModifiedAt: Date?) -> PhotoMetadataSnapshot {
+    static func read(
+        from url: URL,
+        kind: PhotoFileKind,
+        fallbackModifiedAt: Date?,
+        analysisMode: PhotoMetadataAnalysisMode
+    ) -> PhotoMetadataSnapshot {
         guard kind == .display || kind == .raw else {
             return PhotoMetadataSnapshot(
                 capturedAt: nil,
@@ -1045,7 +1163,7 @@ private enum PhotoMetadataReader {
             )
         }
 
-        let analysis = kind == .display ? imageAnalysis(from: source) : nil
+        let analysis = kind == .display && analysisMode == .detailed ? imageAnalysis(from: source) : nil
 
         return PhotoMetadataSnapshot(
             capturedAt: captureDate(from: properties) ?? fallbackModifiedAt,

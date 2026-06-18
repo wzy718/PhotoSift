@@ -235,6 +235,20 @@ enum ScanState: Equatable {
     }
 }
 
+private struct RunningProjectSnapshotContext {
+    var projectID: UUID
+    var folders: [PersistedProjectFolder]
+    var projectMode: ProjectMode
+    var rawDeletionPolicy: RawDeletionPolicy
+    var savesTrashLog: Bool
+    var enabledIssueKinds: [CullingIssue.Kind]
+    var lastTrashFailureSnapshot: FailureInspectionSnapshot?
+    var lastTrashOperation: TrashOperationLog?
+    var lastExportRequest: ExportRequest?
+    var lastExportResult: ExportResult?
+    var projectTitle: String
+}
+
 @MainActor
 @Observable
 final class PhotoLibraryStore {
@@ -293,6 +307,12 @@ final class PhotoLibraryStore {
     var defaultProjectMode: ProjectMode
     var projectSnapshotSavedAt: Date?
     var preparedTimelineProjectID: UUID?
+    var activeScanProjectID: UUID?
+    var activeScanProjectTitle: String?
+    var activeScanStage: ScanStage?
+    var activeScanCurrentFolderName: String?
+    var activeScanAnalyzedDisplayCount: Int
+    var activeScanTotalDisplayCount: Int
     var recentProjects: [RecentProjectStatus]
     var scanPerformanceMode: ScanPerformanceMode
     var thumbnailCacheLocation: ThumbnailCacheLocation
@@ -364,6 +384,12 @@ final class PhotoLibraryStore {
         self.defaultProjectMode = storedDefaultProjectMode
         self.projectSnapshotSavedAt = nil
         self.preparedTimelineProjectID = nil
+        self.activeScanProjectID = nil
+        self.activeScanProjectTitle = nil
+        self.activeScanStage = nil
+        self.activeScanCurrentFolderName = nil
+        self.activeScanAnalyzedDisplayCount = 0
+        self.activeScanTotalDisplayCount = 0
         self.recentProjects = initialRecentProjects
         self.scanPerformanceMode = ScanPerformanceMode(
             rawValue: UserDefaults.standard.string(forKey: PreferenceKey.scanPerformanceMode) ?? ""
@@ -499,23 +525,23 @@ final class PhotoLibraryStore {
     }
 
     var canCloseCurrentProject: Bool {
-        hasActiveProject && !scanState.isScanning
+        hasActiveProject && !isCurrentProjectScanning
     }
 
     var canClearCurrentProject: Bool {
-        hasActiveProject && !scanState.isScanning
+        hasActiveProject && !isCurrentProjectScanning
     }
 
     var canRescanCurrentProject: Bool {
-        !currentProjectFolders.isEmpty && !scanState.isScanning
+        !currentProjectFolders.isEmpty && !hasRunningScan
     }
 
     var canPauseScan: Bool {
-        scanState.isScanning
+        isCurrentProjectScanning && activeScanStage == .discovering
     }
 
     var canCancelScan: Bool {
-        scanState.isScanning
+        isCurrentProjectScanning
     }
 
     var canExportLibrary: Bool {
@@ -524,6 +550,43 @@ final class PhotoLibraryStore {
 
     var hasActiveProject: Bool {
         !currentProjectFolders.isEmpty || !bundles.isEmpty
+    }
+
+    var hasRunningScan: Bool {
+        activeScanProjectID != nil
+    }
+
+    var isCurrentProjectScanning: Bool {
+        guard let currentProjectID else { return false }
+        return activeScanProjectID == currentProjectID
+    }
+
+    var hasBackgroundScan: Bool {
+        hasRunningScan && !isCurrentProjectScanning
+    }
+
+    var backgroundScanTitle: String? {
+        guard hasBackgroundScan else { return nil }
+        return activeScanProjectTitle
+    }
+
+    var backgroundScanDetail: String? {
+        guard hasBackgroundScan else { return nil }
+
+        switch activeScanStage {
+        case .discovering:
+            if let activeScanCurrentFolderName, !activeScanCurrentFolderName.isEmpty {
+                return "“\(activeScanProjectTitle ?? "当前项目")”还在后台扫描 \(activeScanCurrentFolderName)。"
+            }
+            return "“\(activeScanProjectTitle ?? "当前项目")”还在后台继续扫描。"
+        case .analyzing:
+            guard activeScanTotalDisplayCount > 0 else {
+                return "“\(activeScanProjectTitle ?? "当前项目")”还在后台补充分析。"
+            }
+            return "“\(activeScanProjectTitle ?? "当前项目")”还在后台补充分析 \(activeScanAnalyzedDisplayCount)/\(activeScanTotalDisplayCount)。"
+        case nil:
+            return nil
+        }
     }
 
     var recommendedRawDeletionPolicy: RawDeletionPolicy {
@@ -554,7 +617,7 @@ final class PhotoLibraryStore {
     }
 
     var canRepairUnavailableProjectFolders: Bool {
-        hasUnavailableProjectFolders && !scanState.isScanning
+        hasUnavailableProjectFolders && !isCurrentProjectScanning
     }
 
     var projectSnapshotPathHint: String {
@@ -674,7 +737,7 @@ final class PhotoLibraryStore {
     }
 
     var hasPausedScan: Bool {
-        !scanState.isScanning && activeScanCheckpoint != nil
+        !isCurrentProjectScanning && activeScanCheckpoint != nil
     }
 
     var scanActionTitle: String {
@@ -881,6 +944,15 @@ final class PhotoLibraryStore {
     }
 
     func presentFolderImporter() {
+        guard !hasRunningScan else {
+            actionFeedback = ActionFeedback(
+                tone: .warning,
+                title: "当前已经有项目在扫描。",
+                details: [backgroundScanDetail ?? "等这轮扫描结束后，再导入新的文件夹会更稳。"]
+            )
+            return
+        }
+
         let panel = NSOpenPanel()
         panel.title = "导入照片文件夹"
         panel.message = "选择包含照片、RAW 或 XMP 的文件夹。"
@@ -1046,15 +1118,6 @@ final class PhotoLibraryStore {
     }
 
     func openRecentProject(_ project: RecentProjectRecord) {
-        guard !scanState.isScanning else {
-            actionFeedback = ActionFeedback(
-                tone: .warning,
-                title: "当前还在扫描，先停下再打开别的项目。",
-                details: ["先暂停或取消当前扫描，再切到别的最近项目。"]
-            )
-            return
-        }
-
         guard currentProjectID != project.id else { return }
 
         do {
@@ -1069,11 +1132,15 @@ final class PhotoLibraryStore {
             }
 
             applyRestoredProject(restored, restoredTitle: "已打开最近项目")
-            actionFeedback = restoredProjectFeedback(
+            var feedback = restoredProjectFeedback(
                 for: restored,
                 successPrefix: "最近项目已经打开",
                 warningPrefix: "项目已经打开"
             )
+            if let backgroundScanDetail, restored.snapshot.projectID != activeScanProjectID {
+                feedback.details.insert(backgroundScanDetail, at: 0)
+            }
+            actionFeedback = feedback
         } catch {
             actionFeedback = ActionFeedback(
                 tone: .error,
@@ -1085,6 +1152,14 @@ final class PhotoLibraryStore {
 
     func importFolders(_ urls: [URL], additionalWarnings: [String] = []) {
         guard !urls.isEmpty else { return }
+        guard !hasRunningScan else {
+            actionFeedback = ActionFeedback(
+                tone: .warning,
+                title: "当前已经有项目在扫描。",
+                details: [backgroundScanDetail ?? "等这轮扫描结束后，再导入新的文件夹会更稳。"]
+            )
+            return
+        }
 
         let bookmarkResult = projectPersistence.makeFolderReferences(from: urls)
         currentProjectID = UUID()
@@ -1151,11 +1226,11 @@ final class PhotoLibraryStore {
     }
 
     func importDroppedFolders(_ urls: [URL], loadErrors: [String] = []) {
-        guard !scanState.isScanning else {
+        guard !hasRunningScan else {
             actionFeedback = ActionFeedback(
                 tone: .warning,
-                title: "当前还在扫描，先停下再拖入新的文件夹。",
-                details: ["停止当前扫描后，再把新的文件夹拖进窗口。"]
+                title: "当前已经有项目在扫描，先等它跑完再拖入新的文件夹。",
+                details: [backgroundScanDetail ?? "同一时间先只保留一个扫描任务，避免把机器拖得太慢。"]
             )
             return
         }
@@ -1190,7 +1265,7 @@ final class PhotoLibraryStore {
     }
 
     func rescanCurrentProject() {
-        guard !scanState.isScanning else { return }
+        guard !hasRunningScan else { return }
         guard !currentProjectFolders.isEmpty else {
             actionFeedback = ActionFeedback(
                 tone: .warning,
@@ -1245,37 +1320,47 @@ final class PhotoLibraryStore {
     }
 
     func pauseScan() {
-        guard let currentScanTask else { return }
+        guard isCurrentProjectScanning, let currentScanTask else { return }
+        let pausedStage = activeScanStage
         pendingScanTermination = .pause
         currentScanTask.cancel()
         self.currentScanTask = nil
+        clearActiveScanSummary()
 
-        scanState = .paused("已暂停扫描")
+        scanState = .paused(pausedStage == .analyzing ? "已暂停补充分析" : "已暂停扫描")
         currentScanningFolderName = nil
         persistCurrentProject()
         actionFeedback = ActionFeedback(
             tone: .warning,
-            title: "本次扫描已经暂停。",
-            details: ["你可以随时继续扫描当前项目，会从上次停下的位置接着扫。"],
-            action: .resumeScan
+            title: pausedStage == .analyzing ? "补充分析已经暂停。" : "本次扫描已经暂停。",
+            details: [pausedStage == .analyzing
+                ? "当前已经识别出来的内容会保留；如果之后还想补全提示和相似关系，重新扫描一次就行。"
+                : "你可以随时继续扫描当前项目，会从上次停下的位置接着扫。"],
+            action: pausedStage == .analyzing ? .restartScan : .resumeScan
         )
     }
 
     func cancelScan() {
-        guard let currentScanTask else { return }
+        guard isCurrentProjectScanning, let currentScanTask else { return }
+        let cancelledStage = activeScanStage
         pendingScanTermination = .cancel
         currentScanTask.cancel()
         self.currentScanTask = nil
+        clearActiveScanSummary()
 
         activeScanCheckpoint = nil
         currentScanningFolderName = nil
         lastScanFailureMessage = nil
-        scanState = bundles.isEmpty ? .idle : .completed("已取消扫描，当前结果还保留着")
+        scanState = bundles.isEmpty ? .idle : .completed(
+            cancelledStage == .analyzing ? "已停止补充分析，当前结果还保留着" : "已取消扫描，当前结果还保留着"
+        )
         persistCurrentProject()
         actionFeedback = ActionFeedback(
             tone: .warning,
-            title: "本次扫描已经取消。",
-            details: ["当前已经识别出来的内容会保留，但下次只能重新扫描，不能从断点继续。"]
+            title: cancelledStage == .analyzing ? "已经停止补充分析。" : "本次扫描已经取消。",
+            details: [cancelledStage == .analyzing
+                ? "当前已经识别出来的内容会保留；如果之后想补全提示和相似关系，再重新扫描一次就行。"
+                : "当前已经识别出来的内容会保留，但下次只能重新扫描，不能从断点继续。"]
         )
     }
 
@@ -2045,20 +2130,54 @@ final class PhotoLibraryStore {
         currentScanTask?.cancel()
         activeScanSessionID = nil
         pendingScanTermination = nil
-        scanState = .scanning(statusMessage)
-        currentScanningFolderName = sourceFolders.first?.displayName
-        activeScanCheckpoint = ScanCheckpoint(
+        let scanProjectID = currentProjectID ?? UUID()
+        currentProjectID = scanProjectID
+        let scanProjectFolders = currentProjectFolders
+        let scanProjectTitle = scanProjectFolders.first?.displayName ?? "当前项目"
+        let snapshotContext = currentSnapshotContext(
+            for: scanProjectID,
+            folders: scanProjectFolders,
+            title: scanProjectTitle
+        )
+        var runtimeBundles = bundles
+        var runtimeSkippedFileCount = resumeState?.checkpoint.skippedFileCount ?? 0
+        var runtimeSkippedFileTypeCounts = resumeState?.checkpoint.skippedFileTypeCounts ?? [:]
+        var runtimeVisitedFileCount = resumeState?.checkpoint.visitedFileCount ?? 0
+        var runtimeImportedFileCount = resumeState?.existingFiles.count ?? 0
+        var runtimeCheckpoint: ScanCheckpoint? = ScanCheckpoint(
             folderStates: sourceFolders.map { folder in
                 resumeState?.checkpoint.folderStates.first(where: { $0.folderID == folder.id })
                     ?? ScanFolderState(folderID: folder.id, lastVisitedPath: nil, isFinished: false)
             },
-            visitedFileCount: resumeState?.checkpoint.visitedFileCount ?? 0,
-            skippedFileCount: resumeState?.checkpoint.skippedFileCount ?? 0,
-            importedFileCount: resumeState?.existingFiles.count ?? 0,
-            skippedFileTypeCounts: resumeState?.checkpoint.skippedFileTypeCounts ?? [:]
+            visitedFileCount: runtimeVisitedFileCount,
+            skippedFileCount: runtimeSkippedFileCount,
+            importedFileCount: runtimeImportedFileCount,
+            skippedFileTypeCounts: runtimeSkippedFileTypeCounts
         )
+        var runtimeCurrentFolderName = sourceFolders.first?.displayName
+
+        scanState = .scanning(statusMessage)
+        currentScanningFolderName = runtimeCurrentFolderName
+        activeScanCheckpoint = runtimeCheckpoint
         lastScanFailureMessage = nil
-        persistCurrentProject()
+        activeScanProjectID = scanProjectID
+        activeScanProjectTitle = scanProjectTitle
+        activeScanStage = .discovering
+        activeScanCurrentFolderName = runtimeCurrentFolderName
+        activeScanAnalyzedDisplayCount = runtimeBundles.filter { $0.preferredDisplayFile?.visualHash != nil }.count
+        activeScanTotalDisplayCount = runtimeBundles.filter { $0.preferredDisplayFile != nil }.count
+        saveProjectSnapshot(
+            makePersistedSnapshot(
+                from: snapshotContext,
+                bundles: runtimeBundles,
+                skippedFileCount: runtimeSkippedFileCount,
+                skippedFileTypeCounts: runtimeSkippedFileTypeCounts,
+                visitedFileCount: runtimeVisitedFileCount,
+                scanCheckpoint: runtimeCheckpoint,
+                lastScanFailureMessage: nil,
+                savedAt: Date()
+            )
+        )
 
         let sessionID = UUID()
         activeScanSessionID = sessionID
@@ -2082,41 +2201,94 @@ final class PhotoLibraryStore {
 
                     switch event {
                     case let .progress(progress):
-                        bundles = mergeScannedBundles(progress.bundles, into: bundles)
-                        ensureValidSelection()
-                        skippedFileCount = progress.skippedFileCount
-                        skippedFileTypeCounts = progress.skippedFileTypeCounts
-                        visitedFileCount = progress.visitedFileCount
-                        importedFileCount = progress.importedFileCount
-                        if pendingScanTermination == .cancel {
-                            activeScanCheckpoint = nil
-                            currentScanningFolderName = nil
-                        } else {
-                            activeScanCheckpoint = progress.checkpoint
-                            currentScanningFolderName = pendingScanTermination == nil ? progress.currentFolderName : nil
+                        let mergeBase = currentProjectID == scanProjectID ? bundles : runtimeBundles
+                        runtimeBundles = mergeScannedBundles(progress.bundles, into: mergeBase)
+                        runtimeSkippedFileCount = progress.skippedFileCount
+                        runtimeSkippedFileTypeCounts = progress.skippedFileTypeCounts
+                        runtimeVisitedFileCount = progress.visitedFileCount
+                        runtimeImportedFileCount = progress.importedFileCount
+                        runtimeCheckpoint = progress.stage == .discovering ? progress.checkpoint : nil
+                        runtimeCurrentFolderName = progress.stage == .discovering ? progress.currentFolderName : nil
+
+                        activeScanStage = progress.stage
+                        activeScanCurrentFolderName = runtimeCurrentFolderName
+                        activeScanAnalyzedDisplayCount = progress.analyzedDisplayCount
+                        activeScanTotalDisplayCount = progress.totalDisplayCount
+
+                        if currentProjectID == scanProjectID {
+                            bundles = runtimeBundles
+                            ensureValidSelection()
+                            skippedFileCount = runtimeSkippedFileCount
+                            skippedFileTypeCounts = runtimeSkippedFileTypeCounts
+                            visitedFileCount = runtimeVisitedFileCount
+                            importedFileCount = runtimeImportedFileCount
+                            activeScanCheckpoint = runtimeCheckpoint
+                            currentScanningFolderName = runtimeCurrentFolderName
+                            lastScanFailureMessage = nil
+                            scanState = .scanning(scanProgressMessage(for: progress))
                         }
 
-                        if pendingScanTermination == nil {
-                            scanState = .scanning("正在扫描 \(progress.currentFolderName)")
-                        }
-                        persistCurrentProject(
+                        saveProjectSnapshot(
+                            makePersistedSnapshot(
+                                from: snapshotContext,
+                                bundles: runtimeBundles,
+                                skippedFileCount: runtimeSkippedFileCount,
+                                skippedFileTypeCounts: runtimeSkippedFileTypeCounts,
+                                visitedFileCount: runtimeVisitedFileCount,
+                                scanCheckpoint: runtimeCheckpoint,
+                                lastScanFailureMessage: nil,
+                                savedAt: Date()
+                            ),
                             minimumInterval: scanPerformanceMode.projectPersistenceMinimumInterval,
                             shouldRefreshRecentProjects: false
                         )
 
                     case let .finished(result):
-                        bundles = mergeScannedBundles(result.bundles, into: bundles)
-                        ensureValidSelection()
-                        skippedFileCount = result.skippedFileCount
-                        skippedFileTypeCounts = result.skippedFileTypeCounts
-                        visitedFileCount = result.visitedFileCount
-                        importedFileCount = result.importedFileCount
-                        activeScanCheckpoint = nil
-                        currentScanningFolderName = nil
-                        pendingScanTermination = nil
-                        scanState = .completed(scanCompletionMessage(for: result))
-                        persistCurrentProject()
-                        actionFeedback = scanCompletionFeedback(for: result)
+                        let mergeBase = currentProjectID == scanProjectID ? bundles : runtimeBundles
+                        runtimeBundles = mergeScannedBundles(result.bundles, into: mergeBase)
+                        runtimeSkippedFileCount = result.skippedFileCount
+                        runtimeSkippedFileTypeCounts = result.skippedFileTypeCounts
+                        runtimeVisitedFileCount = result.visitedFileCount
+                        runtimeImportedFileCount = result.importedFileCount
+                        runtimeCheckpoint = nil
+                        runtimeCurrentFolderName = nil
+
+                        if currentProjectID == scanProjectID {
+                            bundles = runtimeBundles
+                            ensureValidSelection()
+                            skippedFileCount = runtimeSkippedFileCount
+                            skippedFileTypeCounts = runtimeSkippedFileTypeCounts
+                            visitedFileCount = runtimeVisitedFileCount
+                            importedFileCount = runtimeImportedFileCount
+                            activeScanCheckpoint = nil
+                            currentScanningFolderName = nil
+                            pendingScanTermination = nil
+                            lastScanFailureMessage = nil
+                            scanState = .completed(scanCompletionMessage(for: result))
+                        }
+
+                        saveProjectSnapshot(
+                            makePersistedSnapshot(
+                                from: snapshotContext,
+                                bundles: runtimeBundles,
+                                skippedFileCount: runtimeSkippedFileCount,
+                                skippedFileTypeCounts: runtimeSkippedFileTypeCounts,
+                                visitedFileCount: runtimeVisitedFileCount,
+                                scanCheckpoint: nil,
+                                lastScanFailureMessage: nil,
+                                savedAt: Date()
+                            )
+                        )
+                        activeScanProjectID = nil
+                        activeScanProjectTitle = nil
+                        activeScanStage = nil
+                        activeScanCurrentFolderName = nil
+                        activeScanAnalyzedDisplayCount = 0
+                        activeScanTotalDisplayCount = 0
+
+                        if currentProjectID == scanProjectID {
+                            actionFeedback = scanCompletionFeedback(for: result)
+                        }
                     }
                 }
             } catch is CancellationError {
@@ -2125,22 +2297,46 @@ final class PhotoLibraryStore {
             } catch {
                 guard activeScanSessionID == sessionID else { return }
 
-                lastScanFailureMessage = error.localizedDescription
-                currentScanningFolderName = nil
                 pendingScanTermination = nil
-                scanState = .failed("扫描失败")
-                persistCurrentProject()
-                actionFeedback = ActionFeedback(
-                    tone: .warning,
-                    title: "扫描中途停下了。",
-                    details: [
-                        error.localizedDescription,
-                        activeScanCheckpoint == nil
-                            ? "可以重新扫描当前项目。"
-                            : "当前进度已经保留，可以稍后继续扫描当前项目。"
-                    ],
-                    action: activeScanCheckpoint == nil ? .restartScan : .resumeScan
+                activeScanProjectID = nil
+                activeScanProjectTitle = nil
+                activeScanStage = nil
+                activeScanCurrentFolderName = nil
+                activeScanAnalyzedDisplayCount = 0
+                activeScanTotalDisplayCount = 0
+
+                if currentProjectID == scanProjectID {
+                    lastScanFailureMessage = error.localizedDescription
+                    currentScanningFolderName = nil
+                    scanState = .failed("扫描失败")
+                }
+
+                saveProjectSnapshot(
+                    makePersistedSnapshot(
+                        from: snapshotContext,
+                        bundles: runtimeBundles,
+                        skippedFileCount: runtimeSkippedFileCount,
+                        skippedFileTypeCounts: runtimeSkippedFileTypeCounts,
+                        visitedFileCount: runtimeVisitedFileCount,
+                        scanCheckpoint: runtimeCheckpoint,
+                        lastScanFailureMessage: error.localizedDescription,
+                        savedAt: Date()
+                    )
                 )
+
+                if currentProjectID == scanProjectID {
+                    actionFeedback = ActionFeedback(
+                        tone: .warning,
+                        title: "扫描中途停下了。",
+                        details: [
+                            error.localizedDescription,
+                            runtimeCheckpoint == nil
+                                ? "可以重新扫描当前项目。"
+                                : "当前进度已经保留，可以稍后继续扫描当前项目。"
+                        ],
+                        action: runtimeCheckpoint == nil ? .restartScan : .resumeScan
+                    )
+                }
             }
         }
     }
@@ -2168,10 +2364,18 @@ final class PhotoLibraryStore {
     }
 
     private func resetActiveProjectState() {
-        currentScanTask?.cancel()
-        currentScanTask = nil
-        activeScanSessionID = nil
-        pendingScanTermination = nil
+        if isCurrentProjectScanning {
+            currentScanTask?.cancel()
+            currentScanTask = nil
+            activeScanSessionID = nil
+            pendingScanTermination = nil
+            activeScanProjectID = nil
+            activeScanProjectTitle = nil
+            activeScanStage = nil
+            activeScanCurrentFolderName = nil
+            activeScanAnalyzedDisplayCount = 0
+            activeScanTotalDisplayCount = 0
+        }
 
         currentProjectID = nil
         bundles = []
@@ -2258,10 +2462,22 @@ final class PhotoLibraryStore {
         lastExportResult = restored.snapshot.lastExportResult
         lastExportFolderURL = restored.snapshot.lastExportResult?.exportFolderURL
         latestLoggedTrashOperation = trashService.latestLoggedOperation(for: restored.snapshot.projectID)
-        lastScanFailureMessage = restored.snapshot.lastScanFailureMessage
         lastTrashFailureSnapshot = restored.snapshot.lastTrashFailureSnapshot
         lastTrashOperation = restored.snapshot.lastTrashOperation
-        if lastScanFailureMessage != nil {
+        let isRestoringActiveScanProject = restored.snapshot.projectID == activeScanProjectID && activeScanStage != nil
+
+        if isRestoringActiveScanProject {
+            currentScanningFolderName = activeScanStage == .discovering ? activeScanCurrentFolderName : nil
+            lastScanFailureMessage = nil
+            scanState = .scanning(activeScanStatusMessage())
+        } else {
+            currentScanningFolderName = nil
+            lastScanFailureMessage = restored.snapshot.lastScanFailureMessage
+        }
+
+        if isRestoringActiveScanProject {
+            // 扫描任务还在跑，优先展示实时状态。
+        } else if lastScanFailureMessage != nil {
             scanState = activeScanCheckpoint == nil
                 ? .failed("上次扫描中断")
                 : .failed("上次扫描中断，可继续扫描")
@@ -2274,6 +2490,15 @@ final class PhotoLibraryStore {
         actionFeedback = nil
 
         persistCurrentProject()
+    }
+
+    private func clearActiveScanSummary() {
+        activeScanProjectID = nil
+        activeScanProjectTitle = nil
+        activeScanStage = nil
+        activeScanCurrentFolderName = nil
+        activeScanAnalyzedDisplayCount = 0
+        activeScanTotalDisplayCount = 0
     }
 
     private func applyUnavailableProjectFolders(_ folders: [UnavailableProjectFolder]) {
@@ -2412,40 +2637,112 @@ final class PhotoLibraryStore {
     ) {
         guard !currentProjectFolders.isEmpty else { return }
 
-        let savedAt = Date()
-
-        if let minimumInterval,
-           let lastProjectPersistenceAt,
-           savedAt.timeIntervalSince(lastProjectPersistenceAt) < minimumInterval {
-            return
-        }
-
         let projectID = currentProjectID ?? UUID()
         currentProjectID = projectID
 
-        let snapshot = PersistedProjectSnapshot(
-            projectID: projectID,
+        let context = currentSnapshotContext(
+            for: projectID,
             folders: currentProjectFolders,
+            title: currentProjectSummary
+        )
+        let snapshot = makePersistedSnapshot(
+            from: context,
             bundles: bundles,
             skippedFileCount: skippedFileCount,
             skippedFileTypeCounts: skippedFileTypeCounts,
             visitedFileCount: visitedFileCount,
+            scanCheckpoint: activeScanCheckpoint,
+            lastScanFailureMessage: lastScanFailureMessage,
+            savedAt: Date()
+        )
+        saveProjectSnapshot(
+            snapshot,
+            minimumInterval: minimumInterval,
+            shouldRefreshRecentProjects: shouldRefreshRecentProjects
+        )
+    }
+
+    private func currentSnapshotContext(
+        for projectID: UUID,
+        folders: [PersistedProjectFolder],
+        title: String
+    ) -> RunningProjectSnapshotContext {
+        RunningProjectSnapshotContext(
+            projectID: projectID,
+            folders: folders,
             projectMode: projectMode,
             rawDeletionPolicy: rawDeletionPolicy,
             savesTrashLog: savesTrashLog,
             enabledIssueKinds: Array(enabledIssueKinds).sorted { $0.rawValue < $1.rawValue },
-            scanCheckpoint: activeScanCheckpoint,
-            lastScanFailureMessage: lastScanFailureMessage,
             lastTrashFailureSnapshot: lastTrashFailureSnapshot,
             lastTrashOperation: lastTrashOperation,
             lastExportRequest: lastExportRequest,
             lastExportResult: lastExportResult,
+            projectTitle: title
+        )
+    }
+
+    private func latestSnapshotContext(for fallback: RunningProjectSnapshotContext) -> RunningProjectSnapshotContext {
+        guard currentProjectID == fallback.projectID else { return fallback }
+
+        return currentSnapshotContext(
+            for: fallback.projectID,
+            folders: currentProjectFolders,
+            title: currentProjectSummary
+        )
+    }
+
+    private func makePersistedSnapshot(
+        from context: RunningProjectSnapshotContext,
+        bundles: [PhotoBundle],
+        skippedFileCount: Int,
+        skippedFileTypeCounts: [String: Int],
+        visitedFileCount: Int,
+        scanCheckpoint: ScanCheckpoint?,
+        lastScanFailureMessage: String?,
+        savedAt: Date
+    ) -> PersistedProjectSnapshot {
+        let latestContext = latestSnapshotContext(for: context)
+
+        return PersistedProjectSnapshot(
+            projectID: latestContext.projectID,
+            folders: latestContext.folders,
+            bundles: bundles,
+            skippedFileCount: skippedFileCount,
+            skippedFileTypeCounts: skippedFileTypeCounts,
+            visitedFileCount: visitedFileCount,
+            projectMode: latestContext.projectMode,
+            rawDeletionPolicy: latestContext.rawDeletionPolicy,
+            savesTrashLog: latestContext.savesTrashLog,
+            enabledIssueKinds: latestContext.enabledIssueKinds,
+            scanCheckpoint: scanCheckpoint,
+            lastScanFailureMessage: lastScanFailureMessage,
+            lastTrashFailureSnapshot: latestContext.lastTrashFailureSnapshot,
+            lastTrashOperation: latestContext.lastTrashOperation,
+            lastExportRequest: latestContext.lastExportRequest,
+            lastExportResult: latestContext.lastExportResult,
             savedAt: savedAt
         )
+    }
+
+    private func saveProjectSnapshot(
+        _ snapshot: PersistedProjectSnapshot,
+        minimumInterval: TimeInterval? = nil,
+        shouldRefreshRecentProjects: Bool = true
+    ) {
+        if let minimumInterval,
+           let lastProjectPersistenceAt,
+           snapshot.savedAt.timeIntervalSince(lastProjectPersistenceAt) < minimumInterval {
+            return
+        }
+
+        let shouldSaveAsActiveSnapshot = currentProjectID == snapshot.projectID
 
         do {
-            try projectPersistence.save(snapshot: snapshot)
-            projectSnapshotSavedAt = snapshot.savedAt
+            try projectPersistence.save(snapshot: snapshot, saveAsActiveSnapshot: shouldSaveAsActiveSnapshot)
+            if shouldSaveAsActiveSnapshot {
+                projectSnapshotSavedAt = snapshot.savedAt
+            }
             lastProjectPersistenceAt = snapshot.savedAt
             if shouldRefreshRecentProjects {
                 refreshRecentProjects()
@@ -2471,6 +2768,35 @@ final class PhotoLibraryStore {
         return result.skippedFileCount > 0
             ? "扫描完成，跳过了 \(result.skippedFileCount) 个不支持文件"
             : "扫描完成"
+    }
+
+    private func scanProgressMessage(for progress: ScanProgress) -> String {
+        switch progress.stage {
+        case .discovering:
+            return "正在扫描 \(progress.currentFolderName)"
+        case .analyzing:
+            guard progress.totalDisplayCount > 0 else {
+                return "正在补充分析"
+            }
+            return "正在补充分析 \(progress.analyzedDisplayCount)/\(progress.totalDisplayCount)"
+        }
+    }
+
+    private func activeScanStatusMessage() -> String {
+        switch activeScanStage {
+        case .discovering:
+            if let activeScanCurrentFolderName, !activeScanCurrentFolderName.isEmpty {
+                return "正在扫描 \(activeScanCurrentFolderName)"
+            }
+            return "正在扫描照片"
+        case .analyzing:
+            guard activeScanTotalDisplayCount > 0 else {
+                return "正在补充分析"
+            }
+            return "正在补充分析 \(min(activeScanAnalyzedDisplayCount, activeScanTotalDisplayCount))/\(activeScanTotalDisplayCount)"
+        case nil:
+            return "正在扫描照片"
+        }
     }
 
     private func scanCompletionFeedback(for result: ScanResult) -> ActionFeedback {

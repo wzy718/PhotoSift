@@ -430,12 +430,15 @@ struct ProjectPersistenceService {
         )
     }
 
-    func save(snapshot: PersistedProjectSnapshot) throws {
-        guard let snapshotFileURL else {
-            throw CocoaError(.fileNoSuchFile)
+    func save(snapshot: PersistedProjectSnapshot, saveAsActiveSnapshot: Bool = true) throws {
+        if saveAsActiveSnapshot {
+            guard let snapshotFileURL else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+
+            try write(snapshot: snapshot, to: snapshotFileURL)
         }
 
-        try write(snapshot: snapshot, to: snapshotFileURL)
         try write(snapshot: snapshot, to: projectFileURL(for: snapshot.projectID))
 
         var records = try loadRecentProjectRecords()

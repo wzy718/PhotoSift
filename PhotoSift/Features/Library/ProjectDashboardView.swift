@@ -9,6 +9,10 @@ struct ProjectDashboardView: View {
             VStack(alignment: .leading, spacing: 24) {
                 header
 
+                if library.hasBackgroundScan {
+                    backgroundScanSection
+                }
+
                 if shouldShowScanStatusSection {
                     scanStatusSection
                 }
@@ -165,7 +169,7 @@ struct ProjectDashboardView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
-                .disabled(library.scanState.isScanning)
+                .disabled(library.hasRunningScan)
 
                 HStack(spacing: 10) {
                     if library.canRescanCurrentProject {
@@ -260,6 +264,36 @@ struct ProjectDashboardView: View {
             || library.importedFileCount > 0
             || library.skippedFileCount > 0
             || library.lastScanFailureMessage != nil
+    }
+
+    private var backgroundScanSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionTitle(
+                title: "后台还有扫描在继续",
+                subtitle: "你现在可以先看别的项目，只是暂时不能再导入新的文件夹。"
+            )
+
+            HStack(alignment: .top, spacing: 12) {
+                ProgressView()
+                    .controlSize(.small)
+                    .padding(.top, 2)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(library.backgroundScanTitle ?? "另一个项目")
+                        .font(.headline)
+
+                    Text(library.backgroundScanDetail ?? "后台还在继续处理之前打开过的项目。")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+
+                    Text("等它跑完后，你再导入新项目会更稳；如果想回去看进度，可以直接从下面“最近项目”里打开它。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(20)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     private var scanStatusSection: some View {
@@ -550,6 +584,7 @@ struct ProjectDashboardView: View {
                     RecentProjectTile(
                         project: project,
                         isCurrent: library.currentProjectID == project.id,
+                        isScanning: library.activeScanProjectID == project.id,
                         onOpen: { library.openRecentProject(project.record) }
                     )
                 }
@@ -886,6 +921,7 @@ private extension ProjectDashboardView {
 private struct RecentProjectTile: View {
     let project: RecentProjectStatus
     let isCurrent: Bool
+    let isScanning: Bool
     let onOpen: () -> Void
 
     var body: some View {
@@ -904,12 +940,12 @@ private struct RecentProjectTile: View {
 
                 Spacer()
 
-                Text(isCurrent ? "当前项目" : project.record.projectMode.title)
+                Text(badgeTitle)
                     .font(.caption.weight(.semibold))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background((isCurrent ? Color.green : Color.accentColor).opacity(0.12), in: Capsule())
-                    .foregroundStyle(isCurrent ? Color.green : Color.accentColor)
+                    .background(badgeColor.opacity(0.12), in: Capsule())
+                    .foregroundStyle(badgeColor)
             }
 
             HStack(spacing: 12) {
@@ -923,7 +959,7 @@ private struct RecentProjectTile: View {
                     .font(.callout.weight(.medium))
                     .foregroundStyle(statusTint)
 
-                Text(project.statusDetail)
+                Text(isScanning ? "这个项目还在后台继续扫描。打开后可以立刻看到最新进度和新识别出来的结果。" : project.statusDetail)
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -932,7 +968,7 @@ private struct RecentProjectTile: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-            Button(isCurrent ? "当前正在整理" : project.openActionTitle) {
+            Button(isCurrent ? "当前正在整理" : (isScanning ? "打开扫描中的项目" : project.openActionTitle)) {
                 onOpen()
             }
             .buttonStyle(.bordered)
@@ -948,6 +984,10 @@ private struct RecentProjectTile: View {
     }
 
     private var statusTint: Color {
+        if isScanning {
+            return .orange
+        }
+
         switch project.state {
         case .ready:
             return project.hadScanFailure ? .orange : .green
@@ -965,6 +1005,9 @@ private struct RecentProjectTile: View {
     }
 
     private var scanStateTitle: String {
+        if isScanning {
+            return "后台扫描中"
+        }
         if project.hadScanFailure, project.record.hasPausedScan {
             return "中断后可续扫"
         }
@@ -972,6 +1015,26 @@ private struct RecentProjectTile: View {
             return "上次中断"
         }
         return project.record.hasPausedScan ? "可续扫" : "已保存"
+    }
+
+    private var badgeTitle: String {
+        if isCurrent {
+            return "当前项目"
+        }
+        if isScanning {
+            return "后台扫描中"
+        }
+        return project.record.projectMode.title
+    }
+
+    private var badgeColor: Color {
+        if isCurrent {
+            return .green
+        }
+        if isScanning {
+            return .orange
+        }
+        return .accentColor
     }
 
     private func recentMetric(_ title: String, _ value: String) -> some View {
