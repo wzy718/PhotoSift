@@ -41,7 +41,7 @@ struct BundlePreviewSheet: View {
                 InspectorMissingState(onClose: { dismiss() })
             }
         }
-        .frame(minWidth: 980, minHeight: 680)
+        .frame(minWidth: 1080, idealWidth: 1360, minHeight: 720, idealHeight: 860)
     }
 
     private func previewLayout(for bundle: PhotoBundle) -> some View {
@@ -89,43 +89,44 @@ struct BundlePreviewSheet: View {
 
             Divider()
 
-            HSplitView {
-                ZStack(alignment: .bottomLeading) {
-                    Rectangle()
-                        .fill(Color.black.opacity(0.94))
+            GeometryReader { proxy in
+                let inspectorWidth = min(max(proxy.size.width * 0.27, 320), 380)
 
-                    PhotoThumbnailView(
-                        url: bundle.previewURL,
-                        maxPixelSize: 1800,
-                        contentMode: .fit
-                    )
-                    .padding(28)
+                HStack(spacing: 0) {
+                    ZStack(alignment: .bottomLeading) {
+                        ZoomablePhotoCanvas(
+                            url: bundle.previewURL,
+                            maxPixelSize: 4096
+                        )
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(bundle.fileSummary)
-                            .font(.callout.weight(.medium))
-                        Text("普通浏览时可用左右键切换；如果进擂台，左右键会改成直接选左图或右图。Space 保持大图预览。")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(bundle.fileSummary)
+                                .font(.callout.weight(.medium))
+                            Text("双击可快速放大或还原；触控板可捏合缩放。左右键切换上一张、下一张。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(18)
+                        .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .padding(18)
                     }
-                    .foregroundStyle(.white)
-                    .padding(18)
-                    .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .padding(18)
-                }
-                .frame(minWidth: 620, maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                ScrollView {
-                    BundleInspectorContent(
-                        bundle: bundle,
-                        relatedBundles: relatedBundles,
-                        showsPreviewButton: false
-                    )
-                    .padding(16)
+                    Divider()
+
+                    ScrollView {
+                        BundleInspectorContent(
+                            bundle: bundle,
+                            relatedBundles: relatedBundles,
+                            showsPreviewButton: false
+                        )
+                        .padding(16)
+                    }
+                    .scrollIndicators(.hidden)
+                    .frame(width: inspectorWidth)
+                    .background(Color(nsColor: .underPageBackgroundColor))
                 }
-                .scrollIndicators(.hidden)
-                .frame(minWidth: 300, idealWidth: 340, maxWidth: 380)
-                .background(Color(nsColor: .underPageBackgroundColor))
             }
         }
     }

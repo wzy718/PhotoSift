@@ -169,127 +169,158 @@ struct ArenaView: View {
         let contextSummary = groupContextSummary(for: contextGroup)
         let recommendationSummary = usesManualComparePair ? nil : library.recommendedBestSummary(in: contextGroup)
 
-        return VStack(spacing: 18) {
-            HStack {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(usesManualComparePair ? "手动对比" : "快速比较")
-                        .font(.title2.weight(.semibold))
-                    Text(usesManualComparePair ? "这两张是你手动挑出来复看的。" : "先从这一组里选出更值得保留的一张。")
-                        .foregroundStyle(.secondary)
-                }
+        return GeometryReader { proxy in
+            let usesVerticalLayout = proxy.size.width < 1380
+            let candidateImageHeight = min(max(proxy.size.height * 0.48, 320), 560)
+            let candidateMaxWidth = usesVerticalLayout
+                ? max(proxy.size.width - 56, 320)
+                : min((proxy.size.width - 74) / 2, 760)
 
-                Spacer()
-
-                if usesManualComparePair {
-                    VStack(alignment: .trailing, spacing: 8) {
-                        Text("手动对比 2/2")
-                            .font(.callout.weight(.medium))
-                            .foregroundStyle(.secondary)
-
-                        Button("清空手动对比") {
-                            library.clearCompareSelection()
+            ScrollView {
+                VStack(spacing: 18) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(usesManualComparePair ? "手动对比" : "快速比较")
+                                .font(.title2.weight(.semibold))
+                            Text(usesManualComparePair ? "这两张是你手动挑出来复看的。" : "先从这一组里选出更值得保留的一张。")
+                                .foregroundStyle(.secondary)
                         }
-                        .buttonStyle(.bordered)
-                    }
-                } else {
-                    VStack(alignment: .trailing, spacing: 8) {
-                        Stepper(
-                            "第 \(min(groupIndex + 1, automaticGroups.count)) / \(automaticGroups.count) 组",
-                            value: $groupIndex,
-                            in: 0...max(automaticGroups.count - 1, 0)
-                        )
-                        .frame(width: 190)
 
-                        Text("这组当前在看第 \(min(pairIndex + 1, automaticPairCount)) / \(automaticPairCount) 对")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        Spacer()
+
+                        if usesManualComparePair {
+                            VStack(alignment: .trailing, spacing: 8) {
+                                Text("手动对比 2/2")
+                                    .font(.callout.weight(.medium))
+                                    .foregroundStyle(.secondary)
+
+                                Button("清空手动对比") {
+                                    library.clearCompareSelection()
+                                }
+                                .buttonStyle(.bordered)
+                            }
+                        } else {
+                            VStack(alignment: .trailing, spacing: 8) {
+                                Stepper(
+                                    "第 \(min(groupIndex + 1, automaticGroups.count)) / \(automaticGroups.count) 组",
+                                    value: $groupIndex,
+                                    in: 0...max(automaticGroups.count - 1, 0)
+                                )
+                                .frame(width: 190)
+
+                                Text("这组当前在看第 \(min(pairIndex + 1, automaticPairCount)) / \(automaticPairCount) 对")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
                     }
+
+                    HStack(spacing: 8) {
+                        ArenaSummaryBadge(title: usesManualComparePair ? "当前对比" : "当前小组", detail: contextSummary)
+                        ArenaSummaryBadge(title: "快捷键", detail: "A / D 或方向键选左右，P / X / 1-5 直接打标")
+
+                        if let recommendationSummary {
+                            ArenaSummaryBadge(title: "推荐", detail: recommendationSummary)
+                        }
+                    }
+
+                    Group {
+                        if usesVerticalLayout {
+                            VStack(spacing: 18) {
+                                arenaCandidate(
+                                    title: "A",
+                                    bundle: left,
+                                    otherBundleID: right.id,
+                                    isSelected: library.selectedBundleID == left.id,
+                                    candidateImageHeight: candidateImageHeight,
+                                    candidateMaxWidth: candidateMaxWidth
+                                )
+
+                                arenaCandidate(
+                                    title: "B",
+                                    bundle: right,
+                                    otherBundleID: left.id,
+                                    isSelected: library.selectedBundleID == right.id,
+                                    candidateImageHeight: candidateImageHeight,
+                                    candidateMaxWidth: candidateMaxWidth
+                                )
+                            }
+                        } else {
+                            HStack(alignment: .top, spacing: 18) {
+                                arenaCandidate(
+                                    title: "A",
+                                    bundle: left,
+                                    otherBundleID: right.id,
+                                    isSelected: library.selectedBundleID == left.id,
+                                    candidateImageHeight: candidateImageHeight,
+                                    candidateMaxWidth: candidateMaxWidth
+                                )
+
+                                arenaCandidate(
+                                    title: "B",
+                                    bundle: right,
+                                    otherBundleID: left.id,
+                                    isSelected: library.selectedBundleID == right.id,
+                                    candidateImageHeight: candidateImageHeight,
+                                    candidateMaxWidth: candidateMaxWidth
+                                )
+                            }
+                            .frame(maxWidth: .infinity, alignment: .center)
+                        }
+                    }
+
+                    HStack {
+                        Button {
+                            chooseWinner(winnerID: left.id, loserID: right.id)
+                        } label: {
+                            Label("选 A", systemImage: "a.square")
+                        }
+                        .keyboardShortcut(library.shortcutKeyEquivalent(for: .arenaPickLeft), modifiers: [])
+
+                        Button {
+                            chooseWinner(winnerID: right.id, loserID: left.id)
+                        } label: {
+                            Label("选 B", systemImage: "b.square")
+                        }
+                        .keyboardShortcut(library.shortcutKeyEquivalent(for: .arenaPickRight), modifiers: [])
+
+                        Spacer()
+
+                        if !usesManualComparePair {
+                            Button {
+                                pairIndex = max(pairIndex - 1, 0)
+                            } label: {
+                                Label("上一对", systemImage: "arrow.left")
+                            }
+                            .disabled(pairIndex == 0)
+
+                            Button {
+                                pairIndex = min(pairIndex + 1, max(automaticPairCount - 1, 0))
+                            } label: {
+                                Label("下一对", systemImage: "arrow.right")
+                            }
+                            .disabled(pairIndex >= automaticPairCount - 1)
+
+                            Button {
+                                groupIndex = max(groupIndex - 1, 0)
+                            } label: {
+                                Label("上一组", systemImage: "chevron.left")
+                            }
+                            .disabled(groupIndex == 0)
+
+                            Button {
+                                groupIndex = min(groupIndex + 1, max(automaticGroups.count - 1, 0))
+                            } label: {
+                                Label("下一组", systemImage: "chevron.right")
+                            }
+                            .disabled(groupIndex >= automaticGroups.count - 1)
+                        }
+                    }
+                    .buttonStyle(.bordered)
                 }
+                .padding(28)
             }
-
-            HStack(spacing: 8) {
-                ArenaSummaryBadge(title: usesManualComparePair ? "当前对比" : "当前小组", detail: contextSummary)
-                ArenaSummaryBadge(title: "快捷键", detail: "A / D 或方向键选左右，P / X / 1-5 直接打标")
-
-                if let recommendationSummary {
-                    ArenaSummaryBadge(title: "推荐", detail: recommendationSummary)
-                }
-            }
-
-            HStack(spacing: 18) {
-                ArenaCandidateView(
-                    title: "A",
-                    bundle: left,
-                    isSelected: library.selectedBundleID == left.id,
-                    onSelect: { library.selectBundle(left.id) },
-                    keepAction: { chooseWinner(winnerID: left.id, loserID: right.id) },
-                    rejectAction: {
-                        library.updateDecision(for: left.id, decision: .reject)
-                    }
-                )
-
-                ArenaCandidateView(
-                    title: "B",
-                    bundle: right,
-                    isSelected: library.selectedBundleID == right.id,
-                    onSelect: { library.selectBundle(right.id) },
-                    keepAction: { chooseWinner(winnerID: right.id, loserID: left.id) },
-                    rejectAction: {
-                        library.updateDecision(for: right.id, decision: .reject)
-                    }
-                )
-            }
-
-            HStack {
-                Button {
-                    chooseWinner(winnerID: left.id, loserID: right.id)
-                } label: {
-                    Label("选 A", systemImage: "a.square")
-                }
-                .keyboardShortcut(library.shortcutKeyEquivalent(for: .arenaPickLeft), modifiers: [])
-
-                Button {
-                    chooseWinner(winnerID: right.id, loserID: left.id)
-                } label: {
-                    Label("选 B", systemImage: "b.square")
-                }
-                .keyboardShortcut(library.shortcutKeyEquivalent(for: .arenaPickRight), modifiers: [])
-
-                Spacer()
-
-                if !usesManualComparePair {
-                    Button {
-                        pairIndex = max(pairIndex - 1, 0)
-                    } label: {
-                        Label("上一对", systemImage: "arrow.left")
-                    }
-                    .disabled(pairIndex == 0)
-
-                    Button {
-                        pairIndex = min(pairIndex + 1, max(automaticPairCount - 1, 0))
-                    } label: {
-                        Label("下一对", systemImage: "arrow.right")
-                    }
-                    .disabled(pairIndex >= automaticPairCount - 1)
-
-                    Button {
-                        groupIndex = max(groupIndex - 1, 0)
-                    } label: {
-                        Label("上一组", systemImage: "chevron.left")
-                    }
-                    .disabled(groupIndex == 0)
-
-                    Button {
-                        groupIndex = min(groupIndex + 1, max(automaticGroups.count - 1, 0))
-                    } label: {
-                        Label("下一组", systemImage: "chevron.right")
-                    }
-                    .disabled(groupIndex >= automaticGroups.count - 1)
-                }
-            }
-            .buttonStyle(.bordered)
         }
-        .padding(28)
         .task(id: arenaSyncToken) {
             syncSelection(for: group)
             library.updateArenaDisplayedPair(group.map(\.id))
@@ -297,6 +328,28 @@ struct ArenaView: View {
         .task(id: library.arenaWinnerRequestID) {
             handleRequestedArenaChoice(leftID: left.id, rightID: right.id)
         }
+    }
+
+    private func arenaCandidate(
+        title: String,
+        bundle: PhotoBundle,
+        otherBundleID: PhotoBundle.ID,
+        isSelected: Bool,
+        candidateImageHeight: CGFloat,
+        candidateMaxWidth: CGFloat
+    ) -> some View {
+        ArenaCandidateView(
+            title: title,
+            bundle: bundle,
+            isSelected: isSelected,
+            candidateImageHeight: candidateImageHeight,
+            onSelect: { library.selectBundle(bundle.id) },
+            keepAction: { chooseWinner(winnerID: bundle.id, loserID: otherBundleID) },
+            rejectAction: {
+                library.updateDecision(for: bundle.id, decision: .reject)
+            }
+        )
+        .frame(maxWidth: candidateMaxWidth, alignment: .topLeading)
     }
 
     private func groupContextSummary(for group: [PhotoBundle]) -> String {
@@ -418,6 +471,7 @@ private struct ArenaCandidateView: View {
     let title: String
     let bundle: PhotoBundle
     let isSelected: Bool
+    let candidateImageHeight: CGFloat
     let onSelect: () -> Void
     let keepAction: () -> Void
     let rejectAction: () -> Void
@@ -464,9 +518,15 @@ private struct ArenaCandidateView: View {
                 Spacer()
             }
 
-            PhotoThumbnailView(url: bundle.previewURL)
-                .aspectRatio(1.35, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            PhotoThumbnailView(
+                url: bundle.previewURL,
+                maxPixelSize: 2400,
+                contentMode: .fit
+            )
+            .frame(maxWidth: .infinity)
+            .frame(height: candidateImageHeight)
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
             FaceStripView(url: bundle.previewURL)
 
@@ -518,10 +578,18 @@ private struct ArenaCandidateView: View {
             }
         }
         .padding(16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .onTapGesture(perform: onSelect)
+        .gesture(
+            TapGesture(count: 2)
+                .onEnded {
+                    library.openPreview(for: bundle.id)
+                }
+                .exclusively(before: TapGesture().onEnded {
+                    onSelect()
+                })
+        )
         .contextMenu {
             Button(bundle.isFavorite ? "取消收藏" : "加入收藏") {
                 library.toggleFavorite(for: bundle.id)

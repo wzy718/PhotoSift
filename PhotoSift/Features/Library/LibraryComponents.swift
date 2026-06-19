@@ -479,6 +479,148 @@ struct PhotoThumbnailView: View {
     }
 }
 
+struct ZoomablePhotoCanvas: View {
+    let url: URL?
+    var maxPixelSize: Int = 4096
+
+    @State private var zoomScale: CGFloat = 1
+    @State private var accumulatedZoomScale: CGFloat = 1
+    @State private var dragOffset: CGSize = .zero
+    @State private var accumulatedDragOffset: CGSize = .zero
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack {
+                Rectangle()
+                    .fill(Color.black.opacity(0.94))
+
+                PhotoThumbnailView(
+                    url: url,
+                    maxPixelSize: maxPixelSize,
+                    contentMode: .fit
+                )
+                .padding(28)
+                .scaleEffect(zoomScale)
+                .offset(dragOffset)
+                .gesture(combinedGesture)
+                .onTapGesture(count: 2) {
+                    toggleZoom()
+                }
+
+                VStack {
+                    HStack {
+                        Spacer()
+                        zoomToolbar
+                    }
+                    .padding(18)
+
+                    Spacer()
+                }
+            }
+            .clipped()
+            .onChange(of: proxy.size) {
+                resetPositionIfNeeded()
+            }
+        }
+    }
+
+    private var combinedGesture: some Gesture {
+        SimultaneousGesture(
+            MagnifyGesture()
+                .onChanged { value in
+                    zoomScale = clampedZoomScale(accumulatedZoomScale * value.magnification)
+                    if zoomScale <= 1.02 {
+                        dragOffset = .zero
+                        accumulatedDragOffset = .zero
+                    }
+                }
+                .onEnded { value in
+                    accumulatedZoomScale = clampedZoomScale(accumulatedZoomScale * value.magnification)
+                    zoomScale = accumulatedZoomScale
+                    resetPositionIfNeeded()
+                },
+            DragGesture()
+                .onChanged { value in
+                    guard zoomScale > 1.02 else { return }
+                    dragOffset = CGSize(
+                        width: accumulatedDragOffset.width + value.translation.width,
+                        height: accumulatedDragOffset.height + value.translation.height
+                    )
+                }
+                .onEnded { value in
+                    guard zoomScale > 1.02 else { return }
+                    accumulatedDragOffset = CGSize(
+                        width: accumulatedDragOffset.width + value.translation.width,
+                        height: accumulatedDragOffset.height + value.translation.height
+                    )
+                    dragOffset = accumulatedDragOffset
+                }
+        )
+    }
+
+    private var zoomToolbar: some View {
+        HStack(spacing: 8) {
+            Button {
+                adjustZoom(by: 1 / 1.25)
+            } label: {
+                Image(systemName: "minus.magnifyingglass")
+            }
+
+            Button("适合窗口") {
+                resetZoom()
+            }
+
+            Button {
+                adjustZoom(by: 1.25)
+            } label: {
+                Image(systemName: "plus.magnifyingglass")
+            }
+
+            Text("\(Int((zoomScale * 100).rounded()))%")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(minWidth: 48, alignment: .trailing)
+        }
+        .buttonStyle(.bordered)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial, in: Capsule())
+    }
+
+    private func toggleZoom() {
+        if zoomScale > 1.02 {
+            resetZoom()
+        } else {
+            zoomScale = 2
+            accumulatedZoomScale = 2
+        }
+    }
+
+    private func adjustZoom(by factor: CGFloat) {
+        zoomScale = clampedZoomScale(zoomScale * factor)
+        accumulatedZoomScale = zoomScale
+        resetPositionIfNeeded()
+    }
+
+    private func resetZoom() {
+        zoomScale = 1
+        accumulatedZoomScale = 1
+        dragOffset = .zero
+        accumulatedDragOffset = .zero
+    }
+
+    private func resetPositionIfNeeded() {
+        if zoomScale <= 1.02 {
+            dragOffset = .zero
+            accumulatedDragOffset = .zero
+        }
+    }
+
+    private func clampedZoomScale(_ scale: CGFloat) -> CGFloat {
+        min(max(scale, 1), 6)
+    }
+}
+
 struct FaceStripView: View {
     let url: URL?
     var maxFaces: Int = 6
