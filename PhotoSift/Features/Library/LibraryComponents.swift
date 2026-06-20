@@ -52,10 +52,6 @@ struct PhotoBundleCard: View {
         library.visibleIssues(for: bundle)
     }
 
-    private var compareSelectionIndex: Int? {
-        library.compareSelectionIndex(for: bundle.id)
-    }
-
     private var relatedBundles: [PhotoBundle] {
         library.relatedBundles(for: bundle.id)
     }
@@ -87,6 +83,10 @@ struct PhotoBundleCard: View {
 
     private var showsQuickActions: Bool {
         isSelected || isHovering
+    }
+
+    private var cardHeight: CGFloat {
+        thumbnailHeight + 94
     }
 
     private var issueCount: Int {
@@ -180,83 +180,73 @@ struct PhotoBundleCard: View {
                 }
                 .overlay(alignment: .topTrailing) {
                     HStack(spacing: 6) {
-                        if let compareSelectionIndex {
-                            CompareSelectionBadge(index: compareSelectionIndex)
-                        }
-
                         if issueCount > 0 {
                             CompactIssueCountBadge(count: issueCount)
                         }
                     }
                     .padding(8)
                 }
+                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .onTapGesture {
+                    onSelect?()
+                }
+                .onTapGesture(count: 2) {
+                    library.openPreview(for: bundle.id)
+                }
 
             VStack(alignment: .leading, spacing: 4) {
-                if showsQuickActions {
-                    Text(bundle.title)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                }
+                Text(bundle.title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .opacity(showsQuickActions ? 1 : 0)
 
                 Text(summaryLine)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
 
-                if let metaSummary, showsQuickActions {
-                    Text(metaSummary)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
+                Text(metaSummary ?? " ")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .opacity(metaSummary == nil || !showsQuickActions ? 0 : 1)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                onSelect?()
+            }
+            .onTapGesture(count: 2) {
+                library.openPreview(for: bundle.id)
             }
 
-            if showsQuickActions {
-                HStack(spacing: 8) {
-                    Button(action: onKeep) {
-                        Label("保留", systemImage: "checkmark")
-                    }
-                    .labelStyle(.iconOnly)
-                    .help("保留（\(library.shortcutKeyLabel(for: .keep))）")
-
-                    Button(action: onReject) {
-                        Label("拒绝", systemImage: "xmark")
-                    }
-                    .labelStyle(.iconOnly)
-                    .disabled(bundle.isProtectedFromTrash)
-                    .help(bundle.trashProtectionSummary.map { "已\($0)保护，不能拒绝" } ?? "拒绝（\(library.shortcutKeyLabel(for: .reject))）")
-
-                    Button {
-                        library.toggleCompareSelection(for: bundle.id)
-                    } label: {
-                        Label(compareSelectionIndex == nil ? "加入对比" : "移出对比", systemImage: "square.split.2x1")
-                    }
-                    .labelStyle(.iconOnly)
-                    .help(compareSelectionIndex == nil
-                        ? "加入对比（\(library.shortcutKeyLabel(for: .compare))）"
-                        : "移出对比（\(library.shortcutKeyLabel(for: .compare))）")
-
-                    Spacer(minLength: 0)
-
-                    StarRatingView(rating: bundle.rating, onRate: onRate)
+            HStack(spacing: 8) {
+                Button(action: onKeep) {
+                    Label("保留", systemImage: "checkmark")
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .labelStyle(.iconOnly)
+                .help("保留（\(library.shortcutKeyLabel(for: .keep))）")
+
+                Button(action: onReject) {
+                    Label("拒绝", systemImage: "xmark")
+                }
+                .labelStyle(.iconOnly)
+                .disabled(bundle.isProtectedFromTrash)
+                .help(bundle.trashProtectionSummary.map { "已\($0)保护，不能拒绝" } ?? "拒绝（\(library.shortcutKeyLabel(for: .reject))）")
+
+                Spacer(minLength: 0)
+
+                StarRatingView(rating: bundle.rating, onRate: onRate)
             }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .opacity(showsQuickActions ? 1 : 0)
+            .allowsHitTesting(showsQuickActions)
         }
         .padding(10)
+        .frame(height: cardHeight, alignment: .top)
         .background(cardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .gesture(
-            TapGesture(count: 2)
-                .onEnded {
-                    library.openPreview(for: bundle.id)
-                }
-                .exclusively(before: TapGesture().onEnded {
-                    onSelect?()
-                })
-        )
         .onHover { hovering in
             isHovering = hovering
         }
@@ -264,14 +254,6 @@ struct PhotoBundleCard: View {
             Button("放大预览") {
                 library.openPreview(for: bundle.id)
             }
-
-            if canSplitFromGroup {
-                Button("进擂台比较这组") {
-                    library.openArena(for: bundle.id)
-                }
-            }
-
-            Divider()
 
             Button(bundle.isFavorite ? "取消收藏" : "加入收藏") {
                 library.toggleFavorite(for: bundle.id)
@@ -442,9 +424,9 @@ struct PhotoThumbnailView: View {
 
     private func startLoading() {
         loadTask?.cancel()
+        image = nil
 
         guard let url else {
-            image = nil
             return
         }
 
@@ -452,6 +434,19 @@ struct PhotoThumbnailView: View {
         let cacheLocation = library.thumbnailCacheLocation
 
         loadTask = Task {
+            if maxPixelSize > Self.progressivePreviewPixelSize {
+                let previewImage = await ThumbnailRenderer.image(
+                    for: url,
+                    maxPixelSize: Self.progressivePreviewPixelSize,
+                    cacheLocation: cacheLocation
+                )
+
+                guard !Task.isCancelled else { return }
+                await MainActor.run {
+                    image = previewImage
+                }
+            }
+
             let loadedImage = await ThumbnailRenderer.image(
                 for: url,
                 maxPixelSize: maxPixelSize,
@@ -460,10 +455,12 @@ struct PhotoThumbnailView: View {
 
             guard !Task.isCancelled else { return }
             await MainActor.run {
-                image = loadedImage
+                image = loadedImage ?? image
             }
         }
     }
+
+    private static let progressivePreviewPixelSize = 1600
 
     @ViewBuilder
     private func imageView(_ image: NSImage) -> some View {
@@ -480,6 +477,7 @@ struct PhotoThumbnailView: View {
 }
 
 struct ZoomablePhotoCanvas: View {
+    @Environment(PhotoLibraryStore.self) private var library
     let url: URL?
     var maxPixelSize: Int = 4096
 
@@ -502,10 +500,14 @@ struct ZoomablePhotoCanvas: View {
                 .padding(28)
                 .scaleEffect(zoomScale)
                 .offset(dragOffset)
-                .gesture(combinedGesture)
-                .onTapGesture(count: 2) {
-                    toggleZoom()
-                }
+
+                CanvasZoomInteractionView(
+                    onMagnify: applyMagnification,
+                    onScroll: applyScrollZoom,
+                    onDoubleClick: toggleZoom,
+                    onDrag: applyDrag
+                )
+                .contentShape(Rectangle())
 
                 VStack {
                     HStack {
@@ -521,41 +523,10 @@ struct ZoomablePhotoCanvas: View {
             .onChange(of: proxy.size) {
                 resetPositionIfNeeded()
             }
+            .onChange(of: url) {
+                resetZoom()
+            }
         }
-    }
-
-    private var combinedGesture: some Gesture {
-        SimultaneousGesture(
-            MagnifyGesture()
-                .onChanged { value in
-                    zoomScale = clampedZoomScale(accumulatedZoomScale * value.magnification)
-                    if zoomScale <= 1.02 {
-                        dragOffset = .zero
-                        accumulatedDragOffset = .zero
-                    }
-                }
-                .onEnded { value in
-                    accumulatedZoomScale = clampedZoomScale(accumulatedZoomScale * value.magnification)
-                    zoomScale = accumulatedZoomScale
-                    resetPositionIfNeeded()
-                },
-            DragGesture()
-                .onChanged { value in
-                    guard zoomScale > 1.02 else { return }
-                    dragOffset = CGSize(
-                        width: accumulatedDragOffset.width + value.translation.width,
-                        height: accumulatedDragOffset.height + value.translation.height
-                    )
-                }
-                .onEnded { value in
-                    guard zoomScale > 1.02 else { return }
-                    accumulatedDragOffset = CGSize(
-                        width: accumulatedDragOffset.width + value.translation.width,
-                        height: accumulatedDragOffset.height + value.translation.height
-                    )
-                    dragOffset = accumulatedDragOffset
-                }
-        )
     }
 
     private var zoomToolbar: some View {
@@ -563,8 +534,10 @@ struct ZoomablePhotoCanvas: View {
             Button {
                 adjustZoom(by: 1 / 1.25)
             } label: {
-                Image(systemName: "minus.magnifyingglass")
+                Label("缩小", systemImage: "minus.magnifyingglass")
             }
+            .labelStyle(.iconOnly)
+            .help("缩小")
 
             Button("适合窗口") {
                 resetZoom()
@@ -573,8 +546,10 @@ struct ZoomablePhotoCanvas: View {
             Button {
                 adjustZoom(by: 1.25)
             } label: {
-                Image(systemName: "plus.magnifyingglass")
+                Label("放大", systemImage: "plus.magnifyingglass")
             }
+            .labelStyle(.iconOnly)
+            .help("放大")
 
             Text("\(Int((zoomScale * 100).rounded()))%")
                 .font(.caption.monospacedDigit())
@@ -585,6 +560,28 @@ struct ZoomablePhotoCanvas: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .background(.ultraThinMaterial, in: Capsule())
+    }
+
+    private func applyMagnification(_ magnification: CGFloat) {
+        zoomScale = clampedZoomScale(zoomScale * magnification)
+        accumulatedZoomScale = zoomScale
+        resetPositionIfNeeded()
+    }
+
+    private func applyScrollZoom(_ deltaY: CGFloat) {
+        guard abs(deltaY) > 0 else { return }
+        let clampedDelta = min(max(deltaY, -36), 36)
+        let factor = pow(1.012, clampedDelta * CGFloat(library.previewScrollZoomSpeed))
+        adjustZoom(by: factor)
+    }
+
+    private func applyDrag(_ delta: CGSize) {
+        guard zoomScale > 1.02 else { return }
+        accumulatedDragOffset = CGSize(
+            width: accumulatedDragOffset.width + delta.width,
+            height: accumulatedDragOffset.height + delta.height
+        )
+        dragOffset = accumulatedDragOffset
     }
 
     private func toggleZoom() {
@@ -618,6 +615,80 @@ struct ZoomablePhotoCanvas: View {
 
     private func clampedZoomScale(_ scale: CGFloat) -> CGFloat {
         min(max(scale, 1), 6)
+    }
+}
+
+private struct CanvasZoomInteractionView: NSViewRepresentable {
+    var onMagnify: (CGFloat) -> Void
+    var onScroll: (CGFloat) -> Void
+    var onDoubleClick: () -> Void
+    var onDrag: (CGSize) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(
+            onMagnify: onMagnify,
+            onScroll: onScroll,
+            onDoubleClick: onDoubleClick,
+            onDrag: onDrag
+        )
+    }
+
+    func makeNSView(context: Context) -> InteractionView {
+        let view = InteractionView()
+        view.coordinator = context.coordinator
+        return view
+    }
+
+    func updateNSView(_ nsView: InteractionView, context: Context) {
+        context.coordinator.onMagnify = onMagnify
+        context.coordinator.onScroll = onScroll
+        context.coordinator.onDoubleClick = onDoubleClick
+        context.coordinator.onDrag = onDrag
+        nsView.coordinator = context.coordinator
+    }
+
+    final class Coordinator {
+        var onMagnify: (CGFloat) -> Void
+        var onScroll: (CGFloat) -> Void
+        var onDoubleClick: () -> Void
+        var onDrag: (CGSize) -> Void
+
+        init(
+            onMagnify: @escaping (CGFloat) -> Void,
+            onScroll: @escaping (CGFloat) -> Void,
+            onDoubleClick: @escaping () -> Void,
+            onDrag: @escaping (CGSize) -> Void
+        ) {
+            self.onMagnify = onMagnify
+            self.onScroll = onScroll
+            self.onDoubleClick = onDoubleClick
+            self.onDrag = onDrag
+        }
+    }
+
+    final class InteractionView: NSView {
+        weak var coordinator: Coordinator?
+
+        override var acceptsFirstResponder: Bool { true }
+
+        override func scrollWheel(with event: NSEvent) {
+            guard abs(event.scrollingDeltaY) >= abs(event.scrollingDeltaX) else { return }
+            coordinator?.onScroll(event.scrollingDeltaY)
+        }
+
+        override func magnify(with event: NSEvent) {
+            coordinator?.onMagnify(1 + event.magnification)
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            if event.clickCount == 2 {
+                coordinator?.onDoubleClick()
+            }
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            coordinator?.onDrag(CGSize(width: event.deltaX, height: event.deltaY))
+        }
     }
 }
 
@@ -1083,19 +1154,6 @@ struct LocationHintLabel: View {
             .labelStyle(.titleAndIcon)
             .foregroundStyle(.secondary)
             .lineLimit(1)
-    }
-}
-
-struct CompareSelectionBadge: View {
-    let index: Int
-
-    var body: some View {
-        Text("对比 \(index)")
-            .font(.caption2.weight(.semibold))
-            .padding(.horizontal, 7)
-            .padding(.vertical, 4)
-            .foregroundStyle(.white)
-            .background(Color.accentColor, in: Capsule())
     }
 }
 

@@ -218,7 +218,7 @@ struct ProjectDashboardView: View {
         case .travel:
             return "先扫描本地文件，再按日期、设备和问题提示去时间线粗看一遍。也可以直接把文件夹拖进窗口。"
         case .photographer:
-            return "先识别 RAW、JPG 和 XMP 的关系，再进入同一瞬间和擂台快速挑片。也可以直接把文件夹拖进窗口。"
+            return "先识别 RAW、JPG 和 XMP 的关系，再进入同一瞬间和大图预览快速挑片。也可以直接把文件夹拖进窗口。"
         }
     }
 
@@ -444,7 +444,7 @@ struct ProjectDashboardView: View {
             return "建议先去时间线按天粗看一遍，把明显不要的内容先打上拒绝。"
         case .photographer:
             return library.hasComparableMomentGroups
-                ? "建议先去同一瞬间收窄候选；如果已经有想比的两张，也可以直接进擂台。"
+                ? "建议先去同一瞬间收窄候选，再打开大图逐张确认。"
                 : "当前还没形成足够多的相似候选，先去时间线看第一轮会更顺。"
         }
     }
@@ -455,8 +455,6 @@ struct ProjectDashboardView: View {
             return "去时间线"
         case .moments:
             return "去同一瞬间"
-        case .arena:
-            return "去擂台"
         case .trash:
             return "去删除篮"
         case .project:
@@ -731,25 +729,21 @@ struct ProjectDashboardView: View {
                 ModeActionCard(
                     title: library.projectMode == .travel
                         ? "第二步：删除篮"
-                        : (library.canOpenArenaMeaningfully ? "第二步：擂台快选" : "第二步：准备擂台"),
+                        : "第二步：大图确认",
                     message: library.projectMode == .travel
                         ? "删之前统一核对 RAW、XMP 和低清副本会不会被联动。"
-                        : (library.canOpenArenaMeaningfully
-                            ? "把相似候选两两对比，用键盘很快就能定下来。"
-                            : "当前还没形成可对比的一组，先去同一瞬间挑出候选。"),
+                        : "打开候选大图，直接做保留、拒绝、星级和锁定判断。",
                     footnote: library.projectMode == .travel
                         ? "当前删除篮里已经有 \(library.stats.rejectedBundles) 组内容。"
-                        : (library.canOpenArenaMeaningfully
-                            ? "现在可以直接进入擂台，不用再回头翻列表。"
-                            : "只要有一组里出现 2 张以上候选，就能直接进擂台。"),
+                        : "当前共有 \(library.comparableMomentGroupCount) 组相似候选可继续收窄。",
                     actionTitle: library.projectMode == .travel
                         ? "打开删除篮"
-                        : (library.canOpenArenaMeaningfully ? "进入擂台" : "先看同一瞬间"),
+                        : "先看同一瞬间",
                     action: library.openRecommendedNextStep
                 )
             }
 
-            Text(library.projectMode == .travel ? library.shortcutOverviewText : "\(library.shortcutOverviewText) \(library.arenaShortcutOverviewText)")
+            Text(library.shortcutOverviewText)
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }

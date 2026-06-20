@@ -84,24 +84,16 @@ struct PhotoSiftApp: App {
 
                 Divider()
 
-                Button(library.canChooseArenaDisplayedPair ? "擂台选左图" : "上一张") {
-                    if library.canChooseArenaDisplayedPair {
-                        library.requestArenaDisplayedBundleChoice(at: 0)
-                    } else {
-                        library.selectPreviousBundle()
-                    }
+                Button("上一张") {
+                    library.selectPreviousBundle()
                 }
-                .disabled(library.canChooseArenaDisplayedPair ? false : !library.canSelectPreviousBundle)
+                .disabled(!library.canSelectPreviousBundle)
                 .keyboardShortcut(.leftArrow, modifiers: [])
 
-                Button(library.canChooseArenaDisplayedPair ? "擂台选右图" : "下一张") {
-                    if library.canChooseArenaDisplayedPair {
-                        library.requestArenaDisplayedBundleChoice(at: 1)
-                    } else {
-                        library.selectNextBundle()
-                    }
+                Button("下一张") {
+                    library.selectNextBundle()
                 }
-                .disabled(library.canChooseArenaDisplayedPair ? false : !library.canSelectNextBundle)
+                .disabled(!library.canSelectNextBundle)
                 .keyboardShortcut(.rightArrow, modifiers: [])
 
                 Divider()
@@ -131,17 +123,6 @@ struct PhotoSiftApp: App {
                 }
                 .disabled(!library.hasSelectedBundle)
                 .keyboardShortcut(.space, modifiers: [])
-
-                Button(library.selectedBundle.flatMap { library.compareSelectionIndex(for: $0.id) } == nil ? "加入对比" : "移出对比") {
-                    library.toggleSelectedCompareSelection()
-                }
-                .disabled(!library.hasSelectedBundle)
-                .keyboardShortcut(library.shortcutKeyEquivalent(for: .compare), modifiers: [])
-
-                Button("清空手动对比") {
-                    library.clearCompareSelection()
-                }
-                .disabled(library.compareSelectionBundles.isEmpty)
 
                 Button(library.selectedBundle?.isProcessed == true ? "取消已处理" : "标记为已处理") {
                     library.toggleSelectedProcessed()

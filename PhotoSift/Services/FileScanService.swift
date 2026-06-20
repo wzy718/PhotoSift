@@ -654,7 +654,7 @@ private enum PhotoBundleBuilder {
                     CullingIssue(
                         kind: .duplicateCandidate,
                         summary: "同组还有 \(siblingCount) 张候选",
-                        detail: "同一瞬间里还有 \(siblingCount) 张相近照片，适合直接进擂台快速比较。",
+                        detail: "同一瞬间里还有 \(siblingCount) 张相近照片，适合打开大图逐张确认。",
                         confidence: 0.72
                     )
                 )

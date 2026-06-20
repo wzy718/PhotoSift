@@ -261,6 +261,7 @@ final class PhotoLibraryStore {
         static let defaultProjectMode = "PhotoSift.defaultProjectMode"
         static let scanPerformanceMode = "PhotoSift.scanPerformanceMode"
         static let thumbnailCacheLocation = "PhotoSift.thumbnailCacheLocation"
+        static let previewScrollZoomSpeed = "PhotoSift.previewScrollZoomSpeed"
         static let shortcutBindings = "PhotoSift.shortcutBindings"
     }
 
@@ -284,14 +285,6 @@ final class PhotoLibraryStore {
     var selectedBundleID: PhotoBundle.ID?
     var previewBundleID: PhotoBundle.ID?
     var isInspectorVisible: Bool
-    var compareSelectionIDs: [PhotoBundle.ID]
-    var arenaTargetGroupKey: String?
-    var arenaPreferredBundleID: PhotoBundle.ID?
-    var arenaNavigationRequestID: UUID?
-    var isArenaActive: Bool
-    var arenaDisplayedBundleIDs: [PhotoBundle.ID]
-    var arenaWinnerRequestID: UUID?
-    var arenaRequestedWinnerIndex: Int?
     var requestedTab: AppTab?
     var tabNavigationRequestID: UUID?
     var pendingGroupMergeSourceID: PhotoBundle.ID?
@@ -316,6 +309,7 @@ final class PhotoLibraryStore {
     var recentProjects: [RecentProjectStatus]
     var scanPerformanceMode: ScanPerformanceMode
     var thumbnailCacheLocation: ThumbnailCacheLocation
+    var previewScrollZoomSpeed: Double
     var shortcutBindings: [ShortcutAction: String]
     var rawDeletionPolicy: RawDeletionPolicy
     var savesTrashLog: Bool
@@ -358,14 +352,6 @@ final class PhotoLibraryStore {
         self.selectedBundleID = bundles.first?.id
         self.previewBundleID = nil
         self.isInspectorVisible = false
-        self.compareSelectionIDs = []
-        self.arenaTargetGroupKey = nil
-        self.arenaPreferredBundleID = nil
-        self.arenaNavigationRequestID = nil
-        self.isArenaActive = false
-        self.arenaDisplayedBundleIDs = []
-        self.arenaWinnerRequestID = nil
-        self.arenaRequestedWinnerIndex = nil
         self.requestedTab = nil
         self.tabNavigationRequestID = nil
         self.pendingGroupMergeSourceID = nil
@@ -397,6 +383,10 @@ final class PhotoLibraryStore {
         self.thumbnailCacheLocation = ThumbnailCacheLocation(
             rawValue: UserDefaults.standard.string(forKey: PreferenceKey.thumbnailCacheLocation) ?? ""
         ) ?? .appSupport
+        let storedPreviewScrollZoomSpeed = UserDefaults.standard.double(forKey: PreferenceKey.previewScrollZoomSpeed)
+        self.previewScrollZoomSpeed = Self.clampedPreviewScrollZoomSpeed(
+            storedPreviewScrollZoomSpeed > 0 ? storedPreviewScrollZoomSpeed : Self.defaultPreviewScrollZoomSpeed
+        )
         self.shortcutBindings = Self.loadShortcutBindings()
         self.rawDeletionPolicy = .protectRaw
         self.savesTrashLog = true
@@ -461,10 +451,6 @@ final class PhotoLibraryStore {
     var pendingGroupMergeSource: PhotoBundle? {
         guard let pendingGroupMergeSourceID else { return nil }
         return bundle(for: pendingGroupMergeSourceID)
-    }
-
-    var compareSelectionBundles: [PhotoBundle] {
-        compareSelectionIDs.compactMap(bundle(for:))
     }
 
     var hasSelectedBundle: Bool {
@@ -616,6 +602,10 @@ final class PhotoLibraryStore {
         ThumbnailCacheStorage.cachePathHint(for: thumbnailCacheLocation)
     }
 
+    var previewScrollZoomSpeedTitle: String {
+        String(format: "%.2fx", previewScrollZoomSpeed)
+    }
+
     var canRepairUnavailableProjectFolders: Bool {
         hasUnavailableProjectFolders && !isCurrentProjectScanning
     }
@@ -709,11 +699,7 @@ final class PhotoLibraryStore {
     }
 
     var shortcutOverviewText: String {
-        "快捷键：\(shortcutKeyLabel(for: .keep)) 保留，\(shortcutKeyLabel(for: .reject)) 或 Delete 放入删除篮，\(shortcutKeyLabel(for: .compare)) 加入对比，1-5 打星，0 清空星级，\(shortcutKeyLabel(for: .processed)) 标记已处理，左右键切换，Space 放大预览。进擂台后，左右键会改成直接选左图或右图。"
-    }
-
-    var arenaShortcutOverviewText: String {
-        "擂台里可用左右键或 \(shortcutKeyLabel(for: .arenaPickLeft)) / \(shortcutKeyLabel(for: .arenaPickRight)) 直接选左右，P / X / 数字键仍会作用到当前高亮的这张。"
+        "快捷键：\(shortcutKeyLabel(for: .keep)) 保留，\(shortcutKeyLabel(for: .reject)) 或 Delete 放入删除篮，1-5 打星，0 清空星级，\(shortcutKeyLabel(for: .processed)) 标记已处理，左右键切换，Space 放大预览。"
     }
 
     var skippedFileTypeSummaries: [SkippedFileTypeSummary] {
@@ -827,14 +813,6 @@ final class PhotoLibraryStore {
         momentGroups.filter { $0.count > 1 }.count
     }
 
-    var canOpenArenaMeaningfully: Bool {
-        hasComparableMomentGroups || compareSelectionBundles.count == 2
-    }
-
-    var canChooseArenaDisplayedPair: Bool {
-        isArenaActive && arenaDisplayedBundleIDs.count == 2
-    }
-
     var recommendedLandingTab: AppTab {
         switch projectMode {
         case .travel:
@@ -872,10 +850,6 @@ final class PhotoLibraryStore {
 
     func dismissedIssueKinds(for bundle: PhotoBundle) -> [CullingIssue.Kind] {
         Array(bundle.dismissedIssueKinds).sorted { $0.rawValue < $1.rawValue }
-    }
-
-    func compareSelectionIndex(for bundleID: PhotoBundle.ID) -> Int? {
-        compareSelectionIDs.firstIndex(of: bundleID).map { $0 + 1 }
     }
 
     func recommendedBestBundle(in group: [PhotoBundle]) -> PhotoBundle? {
@@ -1170,14 +1144,6 @@ final class PhotoLibraryStore {
         bundles = []
         selectedBundleID = nil
         previewBundleID = nil
-        compareSelectionIDs = []
-        arenaTargetGroupKey = nil
-        arenaPreferredBundleID = nil
-        arenaNavigationRequestID = nil
-        isArenaActive = false
-        arenaDisplayedBundleIDs = []
-        arenaWinnerRequestID = nil
-        arenaRequestedWinnerIndex = nil
         requestedTab = nil
         tabNavigationRequestID = nil
         pendingGroupMergeSourceID = nil
@@ -1448,49 +1414,6 @@ final class PhotoLibraryStore {
         toggleProcessed(for: selectedBundleID)
     }
 
-    func toggleSelectedCompareSelection() {
-        guard let selectedBundleID else { return }
-        toggleCompareSelection(for: selectedBundleID)
-    }
-
-    func openArena(for bundleID: PhotoBundle.ID) {
-        guard let bundle = bundle(for: bundleID) else { return }
-        let group = relatedBundles(for: bundleID)
-        guard group.count > 1 else { return }
-
-        compareSelectionIDs.removeAll()
-        arenaTargetGroupKey = bundle.groupKey
-        arenaPreferredBundleID = bundleID
-        arenaNavigationRequestID = UUID()
-        selectBundle(bundleID)
-    }
-
-    func setArenaActive(_ isActive: Bool) {
-        isArenaActive = isActive
-
-        if !isActive {
-            arenaDisplayedBundleIDs = []
-        }
-    }
-
-    func updateArenaDisplayedPair(_ bundleIDs: [PhotoBundle.ID]) {
-        arenaDisplayedBundleIDs = bundleIDs
-    }
-
-    func requestArenaDisplayedBundleChoice(at index: Int) {
-        guard canChooseArenaDisplayedPair else { return }
-        guard arenaDisplayedBundleIDs.indices.contains(index) else { return }
-        arenaRequestedWinnerIndex = index
-        arenaWinnerRequestID = UUID()
-    }
-
-    func consumeArenaDisplayedBundleChoice() -> Int? {
-        let requestedIndex = arenaRequestedWinnerIndex
-        arenaRequestedWinnerIndex = nil
-        arenaWinnerRequestID = nil
-        return requestedIndex
-    }
-
     func navigateToTab(_ tab: AppTab) {
         requestedTab = tab
         tabNavigationRequestID = UUID()
@@ -1505,7 +1428,7 @@ final class PhotoLibraryStore {
         case .travel:
             navigateToTab(.trash)
         case .photographer:
-            navigateToTab(canOpenArenaMeaningfully ? .arena : .moments)
+            navigateToTab(.moments)
         }
     }
 
@@ -1543,27 +1466,6 @@ final class PhotoLibraryStore {
         guard let index = bundles.firstIndex(where: { $0.id == bundleID }) else { return }
         bundles[index].dismissedIssueKinds.remove(kind)
         persistCurrentProject()
-    }
-
-    func toggleCompareSelection(for bundleID: PhotoBundle.ID) {
-        guard bundles.contains(where: { $0.id == bundleID }) else { return }
-
-        if let index = compareSelectionIDs.firstIndex(of: bundleID) {
-            compareSelectionIDs.remove(at: index)
-            return
-        }
-
-        compareSelectionIDs.append(bundleID)
-
-        if compareSelectionIDs.count > 2 {
-            compareSelectionIDs.removeFirst(compareSelectionIDs.count - 2)
-        }
-
-        selectBundle(bundleID)
-    }
-
-    func clearCompareSelection() {
-        compareSelectionIDs.removeAll()
     }
 
     func togglePendingGroupMergeSource(for bundleID: PhotoBundle.ID) {
@@ -1784,6 +1686,12 @@ final class PhotoLibraryStore {
     func updateThumbnailCacheLocation(_ location: ThumbnailCacheLocation) {
         thumbnailCacheLocation = location
         UserDefaults.standard.set(location.rawValue, forKey: PreferenceKey.thumbnailCacheLocation)
+    }
+
+    func updatePreviewScrollZoomSpeed(_ speed: Double) {
+        let clampedSpeed = Self.clampedPreviewScrollZoomSpeed(speed)
+        previewScrollZoomSpeed = clampedSpeed
+        UserDefaults.standard.set(clampedSpeed, forKey: PreferenceKey.previewScrollZoomSpeed)
     }
 
     func shortcutKey(for action: ShortcutAction) -> String {
@@ -2063,6 +1971,13 @@ final class PhotoLibraryStore {
             )
         ]
         return store
+    }
+
+    static let defaultPreviewScrollZoomSpeed = 1.0
+    static let previewScrollZoomSpeedRange: ClosedRange<Double> = 0.5...3.0
+
+    private static func clampedPreviewScrollZoomSpeed(_ speed: Double) -> Double {
+        min(max(speed, previewScrollZoomSpeedRange.lowerBound), previewScrollZoomSpeedRange.upperBound)
     }
 
     private static func loadShortcutBindings() -> [ShortcutAction: String] {
@@ -2384,14 +2299,6 @@ final class PhotoLibraryStore {
         unavailableProjectFolderReasons = [:]
         selectedBundleID = nil
         previewBundleID = nil
-        compareSelectionIDs = []
-        arenaTargetGroupKey = nil
-        arenaPreferredBundleID = nil
-        arenaNavigationRequestID = nil
-        isArenaActive = false
-        arenaDisplayedBundleIDs = []
-        arenaWinnerRequestID = nil
-        arenaRequestedWinnerIndex = nil
         requestedTab = nil
         tabNavigationRequestID = nil
         pendingGroupMergeSourceID = nil
@@ -2439,14 +2346,6 @@ final class PhotoLibraryStore {
         activeScanCheckpoint = restored.snapshot.scanCheckpoint
         currentScanningFolderName = nil
         previewBundleID = nil
-        compareSelectionIDs = []
-        arenaTargetGroupKey = nil
-        arenaPreferredBundleID = nil
-        arenaNavigationRequestID = nil
-        isArenaActive = false
-        arenaDisplayedBundleIDs = []
-        arenaWinnerRequestID = nil
-        arenaRequestedWinnerIndex = nil
         requestedTab = nil
         tabNavigationRequestID = nil
         pendingGroupMergeSourceID = nil
@@ -2841,7 +2740,7 @@ final class PhotoLibraryStore {
             details.append("下一步建议先去时间线按天粗看，再回删除篮统一核对。")
         case .photographer:
             if hasComparableMomentGroups {
-                details.append("下一步建议先去同一瞬间收窄候选，再进擂台快速比较。")
+                details.append("下一步建议先去同一瞬间收窄候选，再打开大图逐张确认。")
             } else {
                 details.append("下一步建议先去时间线看第一轮，把值得留的候选先标出来。")
             }
@@ -3229,7 +3128,7 @@ final class PhotoLibraryStore {
             ]
         case .photographer:
             return [
-                "建议先看同一瞬间，再进擂台快速比较。",
+                "建议先看同一瞬间，再打开大图逐张确认。",
                 "当前更稳妥的删除策略是“\(recommendedRawDeletionPolicyForMode(mode).title)”。",
                 "导出时更适合复制保留或高星照片，并保留原目录结构。"
             ]
@@ -3273,8 +3172,6 @@ final class PhotoLibraryStore {
         if let previewBundleID, !validIDs.contains(previewBundleID) {
             self.previewBundleID = selectedBundleID
         }
-
-        compareSelectionIDs = compareSelectionIDs.filter { validIDs.contains($0) }
 
         if let pendingGroupMergeSourceID, !validIDs.contains(pendingGroupMergeSourceID) {
             self.pendingGroupMergeSourceID = nil

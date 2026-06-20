@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -146,11 +147,6 @@ struct AppShellView: View {
             }
         }
         .animation(.easeInOut(duration: 0.15), value: isDropTargeted)
-        .onChange(of: library.arenaNavigationRequestID) {
-            if library.arenaNavigationRequestID != nil {
-                selection = .arena
-            }
-        }
         .onChange(of: library.tabNavigationRequestID) {
             if let requestedTab = library.requestedTab {
                 selection = requestedTab
@@ -176,9 +172,9 @@ struct AppShellView: View {
         } message: {
             Text("这会清掉当前界面里的照片、已记住的来源权限和本地项目记录。原始照片文件不会被删除。")
         }
-        .sheet(item: previewBinding) { target in
-            BundlePreviewSheet(target: target)
-                .environment(library)
+        .background {
+            BundlePreviewWindowPresenter(target: library.previewTarget, library: library)
+                .frame(width: 0, height: 0)
         }
         .sheet(isPresented: exportSheetBinding) {
             ExportSelectionSheet()
@@ -193,7 +189,7 @@ struct AppShellView: View {
 
     private var supportsInspectorPanel: Bool {
         switch currentTab {
-        case .timeline, .moments, .arena, .trash:
+        case .timeline, .moments, .trash:
             return true
         case .project, .settings:
             return false
@@ -215,19 +211,6 @@ struct AppShellView: View {
     private var globalFeedback: ActionFeedback? {
         guard currentTab == .project else { return nil }
         return library.actionFeedback
-    }
-
-    private var previewBinding: Binding<BundlePreviewTarget?> {
-        Binding(
-            get: { library.previewTarget },
-            set: { target in
-                if let target {
-                    library.openPreview(for: target.id)
-                } else {
-                    library.dismissPreview()
-                }
-            }
-        )
     }
 
     private var exportSheetBinding: Binding<Bool> {
@@ -294,6 +277,96 @@ struct AppShellView: View {
     private func selectSidebarTab(_ tab: AppTab) {
         guard selection != tab else { return }
         selection = tab
+    }
+}
+
+private struct BundlePreviewWindowPresenter: NSViewRepresentable {
+    let target: BundlePreviewTarget?
+    let library: PhotoLibraryStore
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    func makeNSView(context: Context) -> NSView {
+        NSView(frame: .zero)
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.update(target: target, library: library)
+    }
+
+    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
+        coordinator.closeWindow()
+    }
+
+    final class Coordinator: NSObject, NSWindowDelegate {
+        private var window: NSWindow?
+        private var hostingController: NSHostingController<BundlePreviewWindowRoot>?
+        private var isClosingProgrammatically = false
+
+        func update(target: BundlePreviewTarget?, library: PhotoLibraryStore) {
+            guard let target else {
+                closeWindow()
+                return
+            }
+
+            let rootView = BundlePreviewWindowRoot(target: target, library: library)
+
+            if let window, let hostingController {
+                hostingController.rootView = rootView
+                window.title = "照片预览"
+                window.makeKeyAndOrderFront(nil)
+                return
+            }
+
+            let hostingController = NSHostingController(rootView: rootView)
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 1360, height: 860),
+                styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                backing: .buffered,
+                defer: false
+            )
+            window.title = "照片预览"
+            window.contentViewController = hostingController
+            window.minSize = NSSize(width: 980, height: 640)
+            window.isReleasedWhenClosed = false
+            window.delegate = self
+            window.center()
+            window.makeKeyAndOrderFront(nil)
+
+            self.hostingController = hostingController
+            self.window = window
+        }
+
+        func closeWindow() {
+            guard let window else { return }
+            isClosingProgrammatically = true
+            window.close()
+            isClosingProgrammatically = false
+            self.window = nil
+            hostingController = nil
+        }
+
+        func windowWillClose(_ notification: Notification) {
+            guard !isClosingProgrammatically else { return }
+            let library = hostingController?.rootView.library
+            window = nil
+            hostingController = nil
+            Task { @MainActor in
+                library?.dismissPreview()
+            }
+        }
+    }
+}
+
+private struct BundlePreviewWindowRoot: View {
+    let target: BundlePreviewTarget
+    let library: PhotoLibraryStore
+
+    var body: some View {
+        BundlePreviewSheet(target: target)
+            .environment(library)
     }
 }
 

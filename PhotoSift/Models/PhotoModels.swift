@@ -725,7 +725,7 @@ enum ProjectMode: String, CaseIterable, Identifiable, Hashable, Codable {
         case .travel:
             return "更适合按天、按设备先粗整理，再统一进删除篮。"
         case .photographer:
-            return "更适合同一瞬间和擂台连着用，尽快挑出 keeper。"
+            return "更适合同一瞬间和大图预览连着用，尽快挑出 keeper。"
         }
     }
 
@@ -734,7 +734,7 @@ enum ProjectMode: String, CaseIterable, Identifiable, Hashable, Codable {
         case .travel:
             return "先按时间线过一遍，再集中删废片。"
         case .photographer:
-            return "先折叠相似组，再用擂台快速做决定。"
+            return "先折叠相似组，再逐张打开大图确认。"
         }
     }
 
@@ -825,10 +825,7 @@ enum ScanPerformanceMode: String, CaseIterable, Identifiable, Hashable, Codable 
 enum ShortcutAction: String, CaseIterable, Identifiable, Hashable, Codable {
     case keep
     case reject
-    case compare
     case processed
-    case arenaPickLeft
-    case arenaPickRight
 
     var id: String { rawValue }
 
@@ -838,14 +835,8 @@ enum ShortcutAction: String, CaseIterable, Identifiable, Hashable, Codable {
             return "保留"
         case .reject:
             return "拒绝"
-        case .compare:
-            return "加入对比"
         case .processed:
             return "标记已处理"
-        case .arenaPickLeft:
-            return "擂台选 A"
-        case .arenaPickRight:
-            return "擂台选 B"
         }
     }
 
@@ -855,14 +846,8 @@ enum ShortcutAction: String, CaseIterable, Identifiable, Hashable, Codable {
             return "p"
         case .reject:
             return "x"
-        case .compare:
-            return "c"
         case .processed:
             return "m"
-        case .arenaPickLeft:
-            return "a"
-        case .arenaPickRight:
-            return "d"
         }
     }
 

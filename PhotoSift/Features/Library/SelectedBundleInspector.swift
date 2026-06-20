@@ -38,7 +38,7 @@ struct BundlePreviewSheet: View {
             if let bundle {
                 previewLayout(for: bundle)
             } else {
-                InspectorMissingState(onClose: { dismiss() })
+                InspectorMissingState(onClose: closePreview)
             }
         }
         .frame(minWidth: 1080, idealWidth: 1360, minHeight: 720, idealHeight: 860)
@@ -46,88 +46,616 @@ struct BundlePreviewSheet: View {
 
     private func previewLayout(for bundle: PhotoBundle) -> some View {
         let relatedBundles = library.relatedBundles(for: bundle.id)
+        let filmstripBundles = previewFilmstripBundles(for: bundle, relatedBundles: relatedBundles)
 
-        return VStack(spacing: 0) {
-            HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(bundle.title)
-                        .font(.title2.weight(.semibold))
-                    Text(bundle.capturedAtTitle)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+        return ZStack {
+            PreviewPalette.background.ignoresSafeArea()
 
-                    if bundle.cameraModel != nil {
-                        CaptureDeviceLabel(title: bundle.deviceTitle)
+            VStack(spacing: 0) {
+                PreviewTopBar(
+                    bundle: bundle,
+                    canSelectPrevious: library.canSelectPreviousBundle,
+                    canSelectNext: library.canSelectNextBundle,
+                    onPrevious: showPreviousPreview,
+                    onNext: showNextPreview,
+                    onClose: closePreview
+                )
+
+                Divider()
+                    .overlay(PreviewPalette.hairline)
+
+                GeometryReader { proxy in
+                    let railWidth = min(max(proxy.size.width * 0.28, 360), 430)
+
+                    HStack(spacing: 0) {
+                        VStack(spacing: 0) {
+                            ZStack(alignment: .bottomLeading) {
+                                ZoomablePhotoCanvas(
+                                    url: bundle.previewURL,
+                                    maxPixelSize: 4096
+                                )
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                                PreviewCanvasHUD(bundle: bundle)
+                                    .padding(18)
+                            }
+                            .padding(.leading, 20)
+                            .padding(.top, 18)
+                            .padding(.trailing, 18)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                            PreviewRelatedFilmstrip(
+                                items: filmstripBundles,
+                                selectedID: bundle.id,
+                                title: relatedBundles.count > 1 ? "同组候选" : "附近照片"
+                            )
+                        }
+
+                        Divider()
+                            .overlay(PreviewPalette.hairline)
+
+                        PreviewInspectorRail(
+                            bundle: bundle,
+                            relatedBundles: relatedBundles
+                        )
+                        .frame(width: railWidth)
                     }
                 }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
 
+    private func showPreviousPreview() {
+        library.selectPreviousBundle()
+        library.openSelectedPreview()
+    }
+
+    private func showNextPreview() {
+        library.selectNextBundle()
+        library.openSelectedPreview()
+    }
+
+    private func closePreview() {
+        library.dismissPreview()
+        dismiss()
+    }
+
+    private func previewFilmstripBundles(for bundle: PhotoBundle, relatedBundles: [PhotoBundle]) -> [PhotoBundle] {
+        if relatedBundles.count > 1 {
+            return relatedBundles
+        }
+
+        guard let index = library.bundles.firstIndex(where: { $0.id == bundle.id }) else {
+            return [bundle]
+        }
+
+        let start = max(0, index - 4)
+        let end = min(library.bundles.count - 1, index + 4)
+        return Array(library.bundles[start...end])
+    }
+}
+
+private enum PreviewPalette {
+    static let background = Color(red: 0.055, green: 0.06, blue: 0.068)
+    static let surface = Color.white.opacity(0.055)
+    static let elevatedSurface = Color.white.opacity(0.085)
+    static let hairline = Color.white.opacity(0.12)
+    static let mutedText = Color.white.opacity(0.62)
+}
+
+private struct PreviewTopBar: View {
+    let bundle: PhotoBundle
+    let canSelectPrevious: Bool
+    let canSelectNext: Bool
+    let onPrevious: () -> Void
+    let onNext: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "photo.on.rectangle.angled")
+                .font(.title3)
+                .foregroundStyle(.white.opacity(0.72))
+                .frame(width: 30, height: 30)
+                .background(PreviewPalette.elevatedSurface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(bundle.title)
+                    .font(.headline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .textSelection(.enabled)
+
+                Text(bundle.capturedAtTitle)
+                    .font(.caption)
+                    .foregroundStyle(PreviewPalette.mutedText)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 16)
+
+            HStack(spacing: 8) {
+                Button(action: onPrevious) {
+                    Image(systemName: "chevron.left")
+                        .frame(width: 28, height: 24)
+                }
+                .disabled(!canSelectPrevious)
+                .help("上一张")
+
+                Button(action: onNext) {
+                    Image(systemName: "chevron.right")
+                        .frame(width: 28, height: 24)
+                }
+                .disabled(!canSelectNext)
+                .help("下一张")
+
+                Divider()
+                    .frame(height: 22)
+                    .overlay(PreviewPalette.hairline)
+
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .frame(width: 28, height: 24)
+                }
+                .keyboardShortcut(.escape, modifiers: [])
+                .help("关闭")
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 20)
+        .frame(height: 62)
+        .background(PreviewPalette.background)
+    }
+}
+
+private struct PreviewCanvasHUD: View {
+    let bundle: PhotoBundle
+
+    var body: some View {
+        HStack(spacing: 10) {
+            DecisionBadge(decision: bundle.decision)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(bundle.fileSummary)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+
+                Text(statusSummary)
+                    .font(.caption)
+                    .foregroundStyle(PreviewPalette.mutedText)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .background(.black.opacity(0.44), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(PreviewPalette.hairline, lineWidth: 1)
+        }
+    }
+
+    private var statusSummary: String {
+        var parts: [String] = []
+
+        if bundle.rating > 0 {
+            parts.append("\(bundle.rating) 星")
+        }
+
+        if bundle.isFavorite {
+            parts.append("收藏")
+        }
+
+        if bundle.isLocked {
+            parts.append("锁定")
+        }
+
+        if bundle.isProcessed {
+            parts.append("已处理")
+        }
+
+        return parts.isEmpty ? "未标记" : parts.joined(separator: " · ")
+    }
+}
+
+private struct PreviewRelatedFilmstrip: View {
+    @Environment(PhotoLibraryStore.self) private var library
+
+    let items: [PhotoBundle]
+    let selectedID: PhotoBundle.ID
+    let title: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(PreviewPalette.mutedText)
                 Spacer()
+                Text("\(items.count) 张")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(PreviewPalette.mutedText)
+            }
 
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(items) { item in
+                        Button {
+                            library.openPreview(for: item.id)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                PhotoThumbnailView(
+                                    url: item.previewURL,
+                                    maxPixelSize: 420,
+                                    contentMode: .fill
+                                )
+                                .frame(width: 92, height: 62)
+                                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .stroke(item.id == selectedID ? Color.accentColor : PreviewPalette.hairline, lineWidth: item.id == selectedID ? 2 : 1)
+                                }
+
+                                Text(item.title)
+                                    .font(.caption2)
+                                    .foregroundStyle(item.id == selectedID ? Color.white : PreviewPalette.mutedText)
+                                    .lineLimit(1)
+                                    .frame(width: 92, alignment: .leading)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.bottom, 2)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
+        .frame(height: 122)
+        .background(Color.black.opacity(0.16))
+        .overlay(alignment: .top) {
+            Divider().overlay(PreviewPalette.hairline)
+        }
+    }
+}
+
+private struct PreviewInspectorRail: View {
+    @Environment(PhotoLibraryStore.self) private var library
+
+    let bundle: PhotoBundle
+    let relatedBundles: [PhotoBundle]
+
+    private var displayedIssues: [CullingIssue] {
+        library.visibleIssues(for: bundle)
+    }
+
+    private var siblingBundles: [PhotoBundle] {
+        relatedBundles.filter { $0.id != bundle.id }
+    }
+
+    private var sortedFiles: [PhotoFile] {
+        bundle.files.sorted { lhs, rhs in
+            if lhs.kind.sortOrder == rhs.kind.sortOrder {
+                return lhs.fileName < rhs.fileName
+            }
+            return lhs.kind.sortOrder < rhs.kind.sortOrder
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                header
+                decisionPanel
+
+                if !siblingBundles.isEmpty {
+                    siblingPanel
+                }
+
+                issuePanel
+                filePanel
+                metadataPanel
+            }
+            .padding(18)
+        }
+        .scrollIndicators(.hidden)
+        .background(Color.black.opacity(0.18))
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(bundle.title)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.white)
+                .lineLimit(2)
+                .textSelection(.enabled)
+
+            Text(bundle.capturedAtTitle)
+                .font(.callout)
+                .foregroundStyle(PreviewPalette.mutedText)
+
+            if bundle.cameraModel != nil {
+                CaptureDeviceLabel(title: bundle.deviceTitle)
+            }
+
+            statusChips
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var statusChips: some View {
+        let chips = statusChipTitles
+
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 6)], alignment: .leading, spacing: 6) {
+            ForEach(chips, id: \.self) { title in
+                PreviewChip(title: title)
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private var statusChipTitles: [String] {
+        var titles = [bundle.decision.title]
+
+        if bundle.rating > 0 {
+            titles.append("\(bundle.rating) 星")
+        }
+
+        if bundle.isFavorite {
+            titles.append("收藏")
+        }
+
+        if let colorLabel = bundle.colorLabel {
+            titles.append(colorLabel.title)
+        }
+
+        if bundle.isLocked {
+            titles.append("锁定")
+        }
+
+        if bundle.isProcessed {
+            titles.append("已处理")
+        }
+
+        if bundle.isManuallyGrouped {
+            titles.append("手动分组")
+        }
+
+        return titles
+    }
+
+    private var decisionPanel: some View {
+        PreviewRailSection(title: "处理") {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
                     Button {
-                        library.selectPreviousBundle()
+                        library.updateDecision(for: bundle.id, decision: .keep)
                     } label: {
-                        Label("上一张", systemImage: "arrow.left")
+                        Label("保留", systemImage: "checkmark")
+                            .frame(maxWidth: .infinity)
                     }
-                    .disabled(!library.canSelectPreviousBundle)
+                    .buttonStyle(.borderedProminent)
 
                     Button {
-                        library.selectNextBundle()
+                        library.updateDecision(for: bundle.id, decision: .reject)
                     } label: {
-                        Label("下一张", systemImage: "arrow.right")
+                        Label("拒绝", systemImage: "xmark")
+                            .frame(maxWidth: .infinity)
                     }
-                    .disabled(!library.canSelectNextBundle)
-
-                    Button("关闭") {
-                        dismiss()
-                    }
-                    .keyboardShortcut(.escape, modifiers: [])
+                    .buttonStyle(.bordered)
+                    .disabled(bundle.isProtectedFromTrash)
+                    .help(bundle.trashProtectionSummary.map { "已\($0)保护，不能拒绝" } ?? "把这张照片放入删除篮")
                 }
-                .buttonStyle(.bordered)
+
+                StarRatingView(rating: bundle.rating) { value in
+                    library.updateRating(for: bundle.id, rating: value)
+                }
+
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                    Button(bundle.isFavorite ? "取消收藏" : "收藏") {
+                        library.toggleFavorite(for: bundle.id)
+                    }
+                    .buttonStyle(.bordered)
+
+                    Button(bundle.isProcessed ? "取消已处理" : "已处理") {
+                        library.toggleProcessed(for: bundle.id)
+                    }
+                    .buttonStyle(.bordered)
+
+                    Button(bundle.isLocked ? "取消锁定" : "锁定") {
+                        library.toggleLock(for: bundle.id)
+                    }
+                    .buttonStyle(.bordered)
+
+                    Button("未决定") {
+                        library.updateDecision(for: bundle.id, decision: .undecided)
+                    }
+                    .buttonStyle(.bordered)
+                }
+                .controlSize(.small)
             }
-            .padding(20)
+        }
+    }
 
-            Divider()
+    private var siblingPanel: some View {
+        PreviewRailSection(title: "同组候选") {
+            VStack(spacing: 8) {
+                ForEach(siblingBundles.prefix(4)) { candidate in
+                    Button {
+                        library.openPreview(for: candidate.id)
+                    } label: {
+                        HStack(spacing: 10) {
+                            PhotoThumbnailView(
+                                url: candidate.previewURL,
+                                maxPixelSize: 360,
+                                contentMode: .fill
+                            )
+                            .frame(width: 56, height: 42)
+                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 
-            GeometryReader { proxy in
-                let inspectorWidth = min(max(proxy.size.width * 0.27, 320), 380)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(candidate.title)
+                                    .font(.callout.weight(.medium))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                                Text(candidate.fileSummary)
+                                    .font(.caption)
+                                    .foregroundStyle(PreviewPalette.mutedText)
+                                    .lineLimit(1)
+                            }
 
-                HStack(spacing: 0) {
-                    ZStack(alignment: .bottomLeading) {
-                        ZoomablePhotoCanvas(
-                            url: bundle.previewURL,
-                            maxPixelSize: 4096
-                        )
-
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(bundle.fileSummary)
-                                .font(.callout.weight(.medium))
-                            Text("双击可快速放大或还原；触控板可捏合缩放。左右键切换上一张、下一张。")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            Spacer(minLength: 6)
+                            DecisionBadge(decision: candidate.decision)
                         }
-                        .foregroundStyle(.white)
-                        .padding(18)
-                        .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .padding(18)
+                        .contentShape(Rectangle())
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                    Divider()
-
-                    ScrollView {
-                        BundleInspectorContent(
-                            bundle: bundle,
-                            relatedBundles: relatedBundles,
-                            showsPreviewButton: false
-                        )
-                        .padding(16)
-                    }
-                    .scrollIndicators(.hidden)
-                    .frame(width: inspectorWidth)
-                    .background(Color(nsColor: .underPageBackgroundColor))
+                    .buttonStyle(.plain)
                 }
             }
+        }
+    }
+
+    private var issuePanel: some View {
+        PreviewRailSection(title: "提醒") {
+            VStack(alignment: .leading, spacing: 10) {
+                if displayedIssues.isEmpty {
+                    Text("当前没有明显风险。")
+                        .font(.callout)
+                        .foregroundStyle(PreviewPalette.mutedText)
+                } else {
+                    ForEach(displayedIssues) { issue in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label(issue.summary, systemImage: "exclamationmark.triangle")
+                                .font(.callout.weight(.semibold))
+                                .foregroundStyle(.orange)
+
+                            Text(issue.detail)
+                                .font(.caption)
+                                .foregroundStyle(PreviewPalette.mutedText)
+
+                            Button("标记为误判") {
+                                library.markIssueAsFalsePositive(for: bundle.id, kind: issue.kind)
+                            }
+                            .buttonStyle(.link)
+                        }
+                        .padding(10)
+                        .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                }
+            }
+        }
+    }
+
+    private var filePanel: some View {
+        PreviewRailSection(title: "文件关系") {
+            VStack(alignment: .leading, spacing: 12) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 86), spacing: 8)], alignment: .leading, spacing: 8) {
+                    PreviewMetricPill(title: "显示图", value: "\(bundle.displayCount)")
+                    PreviewMetricPill(title: "RAW", value: "\(bundle.rawCount)")
+                    PreviewMetricPill(title: "XMP", value: "\(bundle.sidecarCount)")
+                    PreviewMetricPill(title: "视频", value: "\(bundle.videoCount)")
+                }
+
+                ForEach(sortedFiles.prefix(4)) { file in
+                    PreviewFactRow(title: file.kind.title, value: file.fileName)
+                }
+            }
+        }
+    }
+
+    private var metadataPanel: some View {
+        PreviewRailSection(title: "元数据") {
+            VStack(alignment: .leading, spacing: 10) {
+                PreviewFactRow(title: "尺寸", value: bundle.preferredDisplayFile?.pixelSizeTitle ?? "尺寸未识别")
+                PreviewFactRow(title: "大小", value: bundle.totalByteSizeTitle)
+                PreviewFactRow(title: "地点", value: bundle.locationTitle)
+                PreviewFactRow(title: "设备", value: bundle.deviceTitle)
+            }
+        }
+    }
+}
+
+private struct PreviewRailSection<Content: View>: View {
+    let title: String
+    private let content: Content
+
+    init(title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(PreviewPalette.mutedText)
+                .textCase(.uppercase)
+
+            content
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(PreviewPalette.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(PreviewPalette.hairline, lineWidth: 1)
+        }
+    }
+}
+
+private struct PreviewChip: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.caption.weight(.semibold))
+            .lineLimit(1)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .foregroundStyle(.white.opacity(0.86))
+            .background(PreviewPalette.elevatedSurface, in: Capsule())
+    }
+}
+
+private struct PreviewMetricPill: View {
+    let title: String
+    let value: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(value)
+                .font(.callout.weight(.semibold).monospacedDigit())
+                .foregroundStyle(.white)
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(PreviewPalette.mutedText)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(PreviewPalette.elevatedSurface, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+    }
+}
+
+private struct PreviewFactRow: View {
+    let title: String
+    let value: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(PreviewPalette.mutedText)
+                .frame(width: 58, alignment: .leading)
+
+            Text(value)
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.86))
+                .lineLimit(2)
+                .textSelection(.enabled)
         }
     }
 }
@@ -174,10 +702,6 @@ private struct BundleInspectorContent: View {
 
     private var canSplitFromGroup: Bool {
         relatedBundles.count > 1
-    }
-
-    private var compareSelectionIndex: Int? {
-        library.compareSelectionIndex(for: bundle.id)
     }
 
     private var relationSummary: String {
@@ -328,9 +852,6 @@ private struct BundleInspectorContent: View {
                             InspectorStatusChip(title: "手动分组")
                         }
 
-                        if let compareSelectionIndex {
-                            InspectorStatusChip(title: "对比 \(compareSelectionIndex)/2")
-                        }
                     }
 
                     HStack(spacing: 8) {
@@ -370,10 +891,6 @@ private struct BundleInspectorContent: View {
                         }
                         .buttonStyle(.bordered)
 
-                        Button(compareSelectionIndex == nil ? "加入对比" : "移出对比") {
-                            library.toggleCompareSelection(for: bundle.id)
-                        }
-                        .buttonStyle(.bordered)
                     }
 
                     StarRatingView(rating: bundle.rating) { value in
@@ -588,13 +1105,6 @@ private struct BundleInspectorContent: View {
                             }
                         }
 
-                        if relatedBundles.count > 1 {
-                            Button("在擂台比较这组") {
-                                library.openArena(for: bundle.id)
-                            }
-                            .buttonStyle(.borderedProminent)
-                        }
-
                         HStack(spacing: 8) {
                             Button("移出当前相似组") {
                                 library.splitBundleFromGroup(bundle.id)
@@ -791,10 +1301,10 @@ private struct InspectorEmptyState: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("当前照片")
                 .font(.headline)
-            Text("先在时间线、同一瞬间或擂台里点一张照片，这里就会显示它的预览、关系和废片提示。")
+            Text("先在时间线或同一瞬间里点一张照片，这里就会显示它的预览、关系和废片提示。")
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            Text("\(library.shortcutOverviewText) \(library.arenaShortcutOverviewText)")
+            Text(library.shortcutOverviewText)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

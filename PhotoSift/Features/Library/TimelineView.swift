@@ -591,7 +591,6 @@ private struct TimelineStatusBar: View {
             Text("X 拒绝")
             Text("1-5 星")
             Text("Space 大图")
-            Text("C 对比")
             Text("I 信息")
         }
         .font(.caption)

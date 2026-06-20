@@ -4,7 +4,6 @@ enum AppTab: String, CaseIterable, Identifiable {
     case project
     case timeline
     case moments
-    case arena
     case trash
     case settings
 
@@ -18,8 +17,6 @@ enum AppTab: String, CaseIterable, Identifiable {
             return "时间线"
         case .moments:
             return "同一瞬间"
-        case .arena:
-            return "擂台"
         case .trash:
             return "删除篮"
         case .settings:
@@ -35,8 +32,6 @@ enum AppTab: String, CaseIterable, Identifiable {
             return "calendar"
         case .moments:
             return "rectangle.stack"
-        case .arena:
-            return "arrow.left.and.right.square"
         case .trash:
             return "trash"
         case .settings:
@@ -53,8 +48,6 @@ enum AppTab: String, CaseIterable, Identifiable {
             TimelineView()
         case .moments:
             MomentGroupsView()
-        case .arena:
-            ArenaView()
         case .trash:
             ReviewTrashView()
         case .settings:
@@ -62,4 +55,3 @@ enum AppTab: String, CaseIterable, Identifiable {
         }
     }
 }
-

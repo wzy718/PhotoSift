@@ -32,7 +32,7 @@ struct MomentGroupsView: View {
 
         return library.projectMode == .travel
             ? "当前更适合先回时间线按天粗看，遇到重复或连拍时再回来集中处理。"
-            : "当前还没有两张以上的相似候选。可以先去时间线逐张看，或者手动把两张照片加入对比。"
+            : "当前还没有两张以上的相似候选。可以先去时间线逐张看。"
     }
 
     private var emptyStateActionTitle: String {
@@ -108,9 +108,9 @@ struct MomentGroupsView: View {
             detail: library.projectMode == .travel
                 ? "如果只是想按天扫一遍，先回时间线会更顺。"
                 : "当前共有 \(groups.count) 组可比较内容，其中 \(groups.filter { undecidedCount(in: $0) > 0 }.count) 组还没做决定。",
-            primaryActionTitle: library.projectMode == .travel ? "打开时间线" : (library.canOpenArenaMeaningfully ? "直接进擂台" : "继续看相似组"),
+            primaryActionTitle: library.projectMode == .travel ? "打开时间线" : "继续看相似组",
             primaryAction: {
-                library.navigateToTab(library.projectMode == .travel ? .timeline : (library.canOpenArenaMeaningfully ? .arena : .moments))
+                library.navigateToTab(library.projectMode == .travel ? .timeline : .moments)
             },
             secondaryActionTitle: library.projectMode == .travel ? "打开删除篮" : "打开删除篮",
             secondaryAction: { library.navigateToTab(.trash) }
@@ -197,14 +197,14 @@ private struct MomentGroupRow: View {
                 .buttonStyle(.bordered)
                 .disabled(recommendedBundle == nil)
 
-                Button {
-                    if let first = group.first {
-                        library.openArena(for: first.id)
+                if let first = group.first {
+                    Button {
+                        library.openPreview(for: first.id)
+                    } label: {
+                        Label("打开大图", systemImage: "photo")
                     }
-                } label: {
-                    Label("进擂台比较", systemImage: "arrow.left.and.right.square")
+                    .buttonStyle(.borderedProminent)
                 }
-                .buttonStyle(.borderedProminent)
             }
 
             if let recommendationSummary {

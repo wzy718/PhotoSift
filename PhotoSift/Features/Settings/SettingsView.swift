@@ -58,6 +58,33 @@ struct SettingsView: View {
                 }
             }
 
+            Section("预览") {
+                LabeledContent("滚轮缩放速度", value: library.previewScrollZoomSpeedTitle)
+
+                Slider(
+                    value: Binding(
+                        get: { library.previewScrollZoomSpeed },
+                        set: { library.updatePreviewScrollZoomSpeed($0) }
+                    ),
+                    in: PhotoLibraryStore.previewScrollZoomSpeedRange,
+                    step: 0.25
+                ) {
+                    Text("滚轮缩放速度")
+                } minimumValueLabel: {
+                    Text("慢")
+                } maximumValueLabel: {
+                    Text("快")
+                }
+
+                Text("只影响预览大图里的鼠标滚轮缩放，触控板双指缩放不受影响。")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+
+                Button("恢复默认缩放速度") {
+                    library.updatePreviewScrollZoomSpeed(PhotoLibraryStore.defaultPreviewScrollZoomSpeed)
+                }
+            }
+
             Section("扫描") {
                 Picker("扫描强度", selection: Binding(
                     get: { library.scanPerformanceMode },
@@ -94,7 +121,7 @@ struct SettingsView: View {
             }
 
             Section("快捷键") {
-                Text("1.0 先开放常用字母键。固定键暂时不改：普通浏览时 ← / → 切换，进擂台后 ← / → 改成选左图 / 右图；Space 预览，Delete 放入删除篮，1-5 星，0 清空星级。")
+                Text("1.0 先开放常用字母键。固定键暂时不改：← / → 切换照片，Space 预览，Delete 放入删除篮，1-5 星，0 清空星级。")
                     .foregroundStyle(.secondary)
 
                 ForEach(library.customizableShortcutActions) { action in
@@ -162,7 +189,7 @@ struct SettingsView: View {
                         ))
                     }
 
-                    Text("关闭后，这类提示会从网格、详情栏、擂台和删除判断里一起隐藏。")
+                    Text("关闭后，这类提示会从网格、详情栏和删除判断里一起隐藏。")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 } else {
